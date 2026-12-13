@@ -745,10 +745,24 @@ a {
 @media (prefers-reduced-motion: no-preference) {
   .nav-item,
   .apt,
-  .btn {
+  .btn,
+  .kpi-badge {
     transition:
       background-color 140ms ease,
       border-color 140ms ease;
+  }
+  @keyframes nav-fillet-settle {
+    0% {
+      border-right-color: transparent;
+      transform: translateX(2px);
+    }
+    100% {
+      border-right-color: var(--accent);
+      transform: translateX(0);
+    }
+  }
+  .nav-item.active.settling {
+    animation: nav-fillet-settle 220ms ease-out;
   }
 }
 @media (max-width: 820px) {
@@ -1000,6 +1014,99 @@ a {
   text-underline-offset: 3px;
   color: inherit;
   white-space: nowrap;
+}
+.kpi-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.kpi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  padding: 6px 11px;
+  min-height: 34px;
+  font: inherit;
+  color: var(--text);
+}
+.kpi-badge:hover {
+  border-color: #c9cfd6;
+  background: var(--bg);
+}
+.kpi-badge strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-badge.active {
+  border-color: var(--border);
+  border-left: 2px solid var(--accent);
+  background: var(--bg);
+}
+.kpi-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 4px 2px;
+}
+.kpi-meta strong {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.row-menu {
+  position: relative;
+  display: inline-flex;
+}
+.row-menu-btn {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 8px;
+  min-height: 30px;
+  min-width: 30px;
+  color: var(--muted);
+  font-weight: 600;
+  line-height: 1;
+}
+.row-menu-btn:hover,
+.row-menu-btn[aria-expanded="true"] {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+.row-menu-pop {
+  position: fixed;
+  z-index: 70;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px;
+  min-width: 150px;
+  display: grid;
+}
+.row-menu-pop button {
+  background: none;
+  border: 0;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font: inherit;
+  min-height: 34px;
+  color: var(--text);
+}
+.row-menu-pop button:hover {
+  background: var(--bg);
+}
+.section-title.highlight {
+  color: var(--accent);
 }
 @media (max-width: 720px) {
   .agenda-wrap {

@@ -54,6 +54,14 @@ export default function App() {
     action?: () => void;
   } | null>(null);
   const [moreOpen, setMoreOpen] = createSignal(false);
+  const [navSettling, setNavSettling] = createSignal(false);
+  const settleNav = () => {
+    setNavSettling(false);
+    requestAnimationFrame(() => {
+      setNavSettling(true);
+      setTimeout(() => setNavSettling(false), 260);
+    });
+  };
   const notify = (message: string, error = false, action?: { label: string; run: () => void }) => {
     setToast({ message, error, actionLabel: action?.label, action: action?.run });
     setTimeout(() => setToast(null), 6000);
@@ -152,7 +160,14 @@ export default function App() {
                 </div>
               </header>
               <Show when={view() === "agenda"}>
-                <Agenda data={data()} day={day()} setDay={changeDay} reload={reload} notify={notify} />
+                <Agenda
+                  data={data()}
+                  day={day()}
+                  setDay={changeDay}
+                  reload={reload}
+                  notify={notify}
+                  onOpenAppointment={settleNav}
+                />
               </Show>
               <Show when={view() === "patients"}>
                 <Patients data={data()} reload={reload} notify={notify} />
@@ -186,7 +201,13 @@ export default function App() {
                   {(item) => (
                     <button
                       type="button"
-                      class={view() === item.view ? "nav-item active" : "nav-item"}
+                      class={
+                        view() === item.view
+                          ? navSettling()
+                            ? "nav-item active settling"
+                            : "nav-item active"
+                          : "nav-item"
+                      }
                       onClick={() => go(item.view)}
                     >
                       <span aria-hidden="true">{item.icon}</span>
@@ -232,7 +253,13 @@ export default function App() {
                   {(item) => (
                     <button
                       type="button"
-                      class={view() === item.view ? "nav-item active" : "nav-item"}
+                      class={
+                        view() === item.view
+                          ? navSettling()
+                            ? "nav-item active settling"
+                            : "nav-item active"
+                          : "nav-item"
+                      }
                       onClick={() => go(item.view)}
                     >
                       {t(lang(), item.key)}

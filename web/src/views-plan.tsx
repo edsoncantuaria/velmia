@@ -26,6 +26,7 @@ export function Report(props: { notify: Notify }) {
   const [from, setFrom] = createSignal(first);
   const [to, setTo] = createSignal(todayLocal());
   const [report, setReport] = createSignal<ReportData | null>(null);
+  const [onlyNoShows, setOnlyNoShows] = createSignal(false);
   const load = async () => {
     try {
       setReport(await api<ReportData>(`/api/report?from=${from()}&to=${to()}`));
@@ -34,6 +35,8 @@ export function Report(props: { notify: Notify }) {
     }
   };
   void load();
+  const visibleRows = () =>
+    (report()?.byProfessional ?? []).filter((row) => !onlyNoShows() || row.noShows > 0);
   return (
     <section>
       <div class="toolbar">
@@ -44,31 +47,28 @@ export function Report(props: { notify: Notify }) {
         </button>
       </div>
       <Show when={report()}>
-        <div class="summary-strip">
-          <div>
-            <span>Atendimentos</span>
-            <strong>{report()!.totals.total}</strong>
-          </div>
-          <div>
-            <span>Atendidos</span>
-            <strong>{report()!.totals.attended}</strong>
-          </div>
-          <div>
+        <div class="kpi-bar">
+          <button
+            type="button"
+            class={onlyNoShows() ? "kpi-badge active" : "kpi-badge"}
+            aria-pressed={onlyNoShows()}
+            onClick={() => setOnlyNoShows(!onlyNoShows())}
+          >
+            <span class="dot dot-faltou" aria-hidden="true" />
             <span>Faltas</span>
             <strong>{report()!.totals.noShows}</strong>
-          </div>
-          <div>
-            <span>Faturado</span>
-            <strong>{brl(report()!.billedCents)}</strong>
-          </div>
-          <div>
-            <span>Recebido</span>
-            <strong>{brl(report()!.receivedCents)}</strong>
-          </div>
-          <div>
-            <span>A receber</span>
-            <strong>{brl(report()!.openCents)}</strong>
-          </div>
+          </button>
+          <span class="kpi-meta">
+            <span>
+              Faturado <strong>{brl(report()!.billedCents)}</strong>
+            </span>
+            <span>
+              Recebido <strong>{brl(report()!.receivedCents)}</strong>
+            </span>
+            <span>
+              A receber <strong>{brl(report()!.openCents)}</strong>
+            </span>
+          </span>
         </div>
         <div class="table-wrap">
           <table class="table">
@@ -83,7 +83,7 @@ export function Report(props: { notify: Notify }) {
               </tr>
             </thead>
             <tbody>
-              <For each={report()!.byProfessional}>
+              <For each={visibleRows()}>
                 {(row) => (
                   <tr>
                     <td>
@@ -108,6 +108,11 @@ export function Report(props: { notify: Notify }) {
             </tbody>
           </table>
         </div>
+        <Show when={!visibleRows().length}>
+          <p class="empty">
+            {onlyNoShows() ? "Nenhuma falta no período." : "Nenhum atendimento no período."}
+          </p>
+        </Show>
       </Show>
     </section>
   );
@@ -150,7 +155,7 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
       if (result.charge.checkoutUrl) window.open(result.charge.checkoutUrl, "_blank");
       props.notify(
         result.charge.pixCode
-          ? "Cobrança Pix gerada. Pago e confirmo aqui embaixo."
+          ? "Cobrança Pix gerada. Copie o código e confirme o pagamento abaixo."
           : "Cobrança criada no provedor.",
       );
       await load();
@@ -309,10 +314,10 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
                             props.notify("Código Pix copiado.");
                           }}
                         >
-                          Copio o Pix
+                          Copiar Pix
                         </button>
                         <button type="button" class="link" onClick={() => confirmPix(charge.id)}>
-                          Já paguei
+                          Confirmar pagamento
                         </button>
                       </Show>
                       <Show when={charge.checkoutUrl && charge.status !== "paid"}>

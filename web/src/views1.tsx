@@ -26,6 +26,7 @@ export function Agenda(props: {
   setDay: (d: string) => void;
   reload: () => Promise<void>;
   notify: Notify;
+  onOpenAppointment?: () => void;
 }) {
   const [editing, setEditing] = createSignal<Partial<Appointment> | null>(null);
   const [form, setForm] = createSignal<Record<string, string>>({});
@@ -47,6 +48,7 @@ export function Agenda(props: {
       notes: apt?.notes ?? "",
     });
     setEditing(apt ?? {});
+    if (apt) props.onOpenAppointment?.();
   };
   const save = async () => {
     const f = form();

@@ -1,7 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { fmtDay, post, put } from "./api";
 import type { Data, Notify, Patient, Professional } from "./types";
-import { Avatar, DateField, Info, Modal, PhotoField, Picker, StatusDot } from "./ui";
+import { Avatar, DateField, Info, Modal, PhotoField, Picker, RowMenu, StatusDot } from "./ui";
 
 export function Patients(props: { data: Data; reload: () => Promise<void>; notify: Notify }) {
   const [query, setQuery] = createSignal("");
@@ -80,10 +80,11 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
                   <td class="num">{patient.insuranceCard || "—"}</td>
                   <td class="num">{patient.phone || "—"}</td>
                   <td class="num">{fmtDay(patient.birthDate)}</td>
-                  <td>
-                    <button type="button" class="link" onClick={() => open(patient)}>
-                      Editar
-                    </button>
+                  <td class="row-actions">
+                    <RowMenu
+                      label={`Ações de ${patient.name}`}
+                      items={[{ label: "Editar", onClick: () => open(patient) }]}
+                    />
                   </td>
                 </tr>
               )}
@@ -92,7 +93,12 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
         </table>
       </div>
       <Show when={!filtered().length}>
-        <p class="empty">Nenhum paciente aqui ainda.</p>
+        <div class="empty">
+          <p>{query().trim() ? "Nenhum paciente encontrado." : "Nenhum paciente aqui ainda."}</p>
+          <button type="button" class="btn primary" onClick={() => open()}>
+            Cadastrar paciente
+          </button>
+        </div>
       </Show>
       <Show when={editing()}>
         <Modal heading={editing()?.id ? "Paciente" : "Cadastrar paciente"} onClose={() => setEditing(null)}>

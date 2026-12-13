@@ -1,12 +1,15 @@
 import { createSignal, For, Show } from "solid-js";
 import { brl, fmtDay, moneyInput, parseMoney, post, todayLocal } from "./api";
 import type { Bill, Data, Notify } from "./types";
-import { Avatar, DateField, Info, Modal, Picker, StatusDot } from "./ui";
+import { Avatar, DateField, Info, Modal, Picker, RowMenu, StatusDot, type RowMenuItem } from "./ui";
 import { statusLabel } from "./views1";
 
 export function Billing(props: { data: Data; reload: () => Promise<void>; notify: Notify }) {
   const [modal, setModal] = createSignal<{ kind: string; bill?: Bill } | null>(null);
   const [form, setForm] = createSignal<Record<string, string>>({});
+  const [openOnly, setOpenOnly] = createSignal(false);
+  const [glosasHighlight, setGlosasHighlight] = createSignal(false);
+  let glosasHeading: HTMLHeadingElement | undefined;
   const set = (key: string) => (value: string) => setForm({ ...form(), [key]: value });
   const open = (kind: string, bill?: Bill) => {
     setForm({
@@ -70,25 +73,43 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
     received: props.data.bills.reduce((s, b) => s + b.paidCents, 0),
     glossed: props.data.bills.reduce((s, b) => s + b.glossedCents, 0),
   });
+  const visibleBills = () => props.data.bills.filter((b) => !openOnly() || b.balanceCents > 0);
+  const focusGlosas = () => {
+    glosasHeading?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setGlosasHighlight(true);
+    setTimeout(() => setGlosasHighlight(false), 1400);
+  };
+  const glosaItems = (glosa: Data["glosas"][number]): RowMenuItem[] => {
+    const items: RowMenuItem[] = [];
+    if (glosa.status === "aberta")
+      items.push({ label: "Recorrer", onClick: () => void glosaAct(glosa.id, "appeal") });
+    if (glosa.status === "aberta" || glosa.status === "em_recurso")
+      items.push({ label: "Decisão", onClick: () => void glosaAct(glosa.id, "resolve") });
+    return items;
+  };
   return (
     <section>
-      <div class="summary-strip">
-        <div>
+      <div class="kpi-bar">
+        <button
+          type="button"
+          class={openOnly() ? "kpi-badge active" : "kpi-badge"}
+          aria-pressed={openOnly()}
+          onClick={() => setOpenOnly(!openOnly())}
+        >
+          <span class="dot dot-aberta" aria-hidden="true" />
           <span>A receber</span>
           <strong>{brl(totals().open)}</strong>
-        </div>
-        <div>
-          <span>Recebido</span>
-          <strong>{brl(totals().received)}</strong>
-        </div>
-        <div>
+        </button>
+        <button type="button" class="kpi-badge" onClick={focusGlosas}>
+          <span class="dot dot-glosada" aria-hidden="true" />
           <span>Glosado</span>
           <strong>{brl(totals().glossed)}</strong>
-        </div>
-        <div>
-          <span>Guias</span>
-          <strong>{props.data.bills.length}</strong>
-        </div>
+        </button>
+        <span class="kpi-meta">
+          <span>
+            Recebido <strong>{brl(totals().received)}</strong>
+          </span>
+        </span>
       </div>
       <div class="toolbar">
         <Info text="A guia nasce do atendimento com o preço da tabela. Glosa é o corte do convênio: motivo registrado, recurso e decisão acompanhada." />
@@ -113,7 +134,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
             </tr>
           </thead>
           <tbody>
-            <For each={props.data.bills}>
+            <For each={visibleBills()}>
               {(bill) => (
                 <tr>
                   <td class="num">{bill.guideNumber}</td>
@@ -133,12 +154,13 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
                   </td>
                   <td class="row-actions">
                     <Show when={bill.balanceCents > 0}>
-                      <button type="button" class="link" onClick={() => open("receive", bill)}>
-                        Receber
-                      </button>
-                      <button type="button" class="link" onClick={() => open("glosa", bill)}>
-                        Glosa
-                      </button>
+                      <RowMenu
+                        label={`Ações da guia ${bill.guideNumber}`}
+                        items={[
+                          { label: "Receber", onClick: () => open("receive", bill) },
+                          { label: "Glosa", onClick: () => open("glosa", bill) },
+                        ]}
+                      />
                     </Show>
                   </td>
                 </tr>
@@ -147,7 +169,16 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
           </tbody>
         </table>
       </div>
-      <h2 class="section-title">Glosas</h2>
+      <Show when={!visibleBills().length}>
+        <p class="empty">{openOnly() ? "Nenhuma guia em aberto." : "Nenhuma guia lançada ainda."}</p>
+      </Show>
+      <h2
+        id="glosas"
+        ref={glosasHeading}
+        class={glosasHighlight() ? "section-title highlight" : "section-title"}
+      >
+        Glosas
+      </h2>
       <div class="table-wrap">
         <table class="table">
           <thead>
@@ -182,15 +213,8 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
                   </td>
                   <td>{glosa.appeal || "—"}</td>
                   <td class="row-actions">
-                    <Show when={glosa.status === "aberta"}>
-                      <button type="button" class="link" onClick={() => glosaAct(glosa.id, "appeal")}>
-                        Recorrer
-                      </button>
-                    </Show>
-                    <Show when={glosa.status === "aberta" || glosa.status === "em_recurso"}>
-                      <button type="button" class="link" onClick={() => glosaAct(glosa.id, "resolve")}>
-                        Decisão
-                      </button>
+                    <Show when={glosaItems(glosa).length > 0}>
+                      <RowMenu label={`Ações da glosa ${glosa.guideNumber}`} items={glosaItems(glosa)} />
                     </Show>
                   </td>
                 </tr>

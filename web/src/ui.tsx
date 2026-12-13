@@ -1,4 +1,4 @@
-import { createSignal, For, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import { fmtDay } from "./api";
 
 export function Logo() {
@@ -276,6 +276,83 @@ export function StatusDot(props: { status: string; label: string }) {
     <span class="chip">
       <span class={`dot dot-${props.status}`} aria-hidden="true" />
       {props.label}
+    </span>
+  );
+}
+
+export interface RowMenuItem {
+  label: string;
+  onClick: () => void;
+}
+
+export function RowMenu(props: { label: string; items: RowMenuItem[] }) {
+  const [open, setOpen] = createSignal(false);
+  const [pos, setPos] = createSignal<{ top: number; right: number }>({ top: 0, right: 0 });
+  let wrap: HTMLSpanElement | undefined;
+
+  createEffect(() => {
+    if (!open()) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (wrap && !wrap.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const onScroll = () => setOpen(false);
+    document.addEventListener("click", onDocClick);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, true);
+    onCleanup(() => {
+      document.removeEventListener("click", onDocClick);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll, true);
+    });
+  });
+
+  const toggle = (e: MouseEvent) => {
+    e.stopPropagation();
+    if (open()) {
+      setOpen(false);
+      return;
+    }
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const estHeight = props.items.length * 38 + 12;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const top = spaceBelow < estHeight && rect.top > estHeight ? rect.top - estHeight - 4 : rect.bottom + 4;
+    setPos({ top, right: Math.max(8, window.innerWidth - rect.right) });
+    setOpen(true);
+  };
+
+  return (
+    <span class="row-menu" ref={wrap}>
+      <button
+        type="button"
+        class="row-menu-btn"
+        aria-haspopup="menu"
+        aria-expanded={open()}
+        aria-label={props.label}
+        onClick={toggle}
+      >
+        …
+      </button>
+      <Show when={open()}>
+        <span class="row-menu-pop" role="menu" style={{ top: `${pos().top}px`, right: `${pos().right}px` }}>
+          <For each={props.items}>
+            {(item) => (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  item.onClick();
+                }}
+              >
+                {item.label}
+              </button>
+            )}
+          </For>
+        </span>
+      </Show>
     </span>
   );
 }
