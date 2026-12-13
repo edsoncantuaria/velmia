@@ -2,7 +2,7 @@ import { createSignal, For, onMount, Show } from "solid-js";
 import { api, post, todayLocal } from "./api";
 import { t, type Key, type Lang } from "./i18n";
 import type { Data } from "./types";
-import { Logo } from "./ui";
+import { Info, Logo } from "./ui";
 import { LanguagePicker } from "./language-picker";
 import { Agenda } from "./views1";
 import { Patients, Team } from "./views-patients";
@@ -288,6 +288,7 @@ function Landing(props: {
   const [mode, setMode] = createSignal<"login" | "register" | "forgot" | "reset">(
     resetToken ? "reset" : "login",
   );
+  const [linkedVisit, setLinkedVisit] = createSignal(false);
   const [form, setForm] = createSignal({
     clinicName: "",
     name: "",
@@ -302,12 +303,12 @@ function Landing(props: {
         await post("/api/auth/login", { email: form().email, password: form().password });
       else if (mode() === "forgot") {
         await post("/api/auth/forgot", { email: form().email });
-        props.notify("Se esse e-mail tiver conta, o link de recuperação será enviado.");
+        props.notify(t(props.lang, "forgotSent"));
         setMode("login");
         return;
       } else {
         await post("/api/auth/reset", { token: resetToken, password: form().password });
-        props.notify("Senha trocada. Entre com a nova.");
+        props.notify(t(props.lang, "resetDone"));
         history.replaceState(null, "", "/");
         setMode("login");
         return;
@@ -317,6 +318,23 @@ function Landing(props: {
       props.notify((e as Error).message, true);
     }
   };
+  const authTitle = () =>
+    mode() === "register"
+      ? t(props.lang, "authRegisterTitle")
+      : mode() === "forgot"
+        ? t(props.lang, "authForgotTitle")
+        : mode() === "reset"
+          ? t(props.lang, "authResetTitle")
+          : t(props.lang, "authLoginTitle");
+  const authCta = () =>
+    mode() === "register"
+      ? t(props.lang, "create")
+      : mode() === "forgot"
+        ? t(props.lang, "sendLink")
+        : mode() === "reset"
+          ? t(props.lang, "changePassword")
+          : t(props.lang, "enterClinic");
+
   return (
     <div class="landing">
       <header class="landing-head">
@@ -326,113 +344,289 @@ function Landing(props: {
         </span>
         <LanguagePicker label={t(props.lang, "language")} value={props.lang} onChange={props.changeLang} />
       </header>
+
       <main class="landing-main">
-        <section class="landing-copy">
-          <h1>Clínica com a agenda, o prontuário e o convênio no mesmo lugar.</h1>
-          <p>
-            Agendamento sem conflito de profissional ou sala, evolução com anexo, guia pelo preço da tabela e
-            glosa acompanhada até a decisão.
+        <section class="landing-intro">
+          <p class="landing-eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true" />
+            {t(props.lang, "landingEyebrow")}
           </p>
-          <ul class="landing-list">
-            <li>Agenda por profissional e sala, com encaixe marcado</li>
-            <li>Paciente e profissional com foto</li>
-            <li>Convênio, tabela de procedimentos, guias e glosas</li>
-            <li>Lembrete de consulta por e-mail</li>
-          </ul>
-          <div class="landing-grid" aria-hidden="true">
-            <div class="landing-row head">
-              <span>08:00</span>
-              <span>Dra. Marina · Cardiologia</span>
-              <span>Sala 1</span>
-            </div>
-            <div class="landing-row">
-              <span>08:30</span>
-              <span>Dr. Rafael · Odontologia</span>
-              <span>Sala 2</span>
-            </div>
-            <div class="landing-row">
-              <span>09:00</span>
-              <span>Dra. Beatriz · Clínica geral</span>
-              <span>Sala 3</span>
-            </div>
-            <div class="landing-row">
-              <span>09:20</span>
-              <span>Encaixe autorizado</span>
-              <span>Sala 1</span>
-            </div>
-          </div>
+          <h1>{t(props.lang, "landingTitle")}</h1>
+          <p class="landing-sub">{t(props.lang, "landingSub")}</p>
         </section>
-        <section class="auth-card" aria-label="Conta">
-          <h2>
-            {mode() === "register"
-              ? "Criar conta"
-              : mode() === "forgot"
-                ? "Recuperar senha"
-                : mode() === "reset"
-                  ? "Escolher nova senha"
-                  : "Entrar na clínica"}
-          </h2>
-          <Show when={mode() === "register"}>
-            <label class="field">
-              <span>Nome da clínica</span>
-              <input value={form().clinicName} onInput={(e) => set("clinicName")(e.currentTarget.value)} />
-            </label>
-            <label class="field">
-              <span>Nome</span>
-              <input value={form().name} onInput={(e) => set("name")(e.currentTarget.value)} />
-            </label>
-          </Show>
-          <Show when={mode() !== "reset"}>
-            <label class="field">
-              <span>E-mail</span>
-              <input
-                type="email"
-                autocomplete="email"
-                value={form().email}
-                onInput={(e) => set("email")(e.currentTarget.value)}
-              />
-            </label>
-          </Show>
-          <Show when={mode() !== "forgot"}>
-            <label class="field">
-              <span>Senha</span>
-              <input
-                type="password"
-                autocomplete={mode() === "login" ? "current-password" : "new-password"}
-                value={form().password}
-                onInput={(e) => set("password")(e.currentTarget.value)}
-              />
-            </label>
-          </Show>
-          <button type="button" class="btn primary wide" onClick={submit}>
-            {mode() === "register"
-              ? t(props.lang, "create")
-              : mode() === "forgot"
-                ? "Pedir link"
-                : mode() === "reset"
-                  ? "Trocar senha"
-                  : t(props.lang, "enter")}
-          </button>
-          <div class="auth-links">
-            <Show when={mode() === "login"}>
-              <button type="button" class="link" onClick={() => setMode("register")}>
-                Ainda sem conta
-              </button>
-              <button type="button" class="link" onClick={() => setMode("forgot")}>
-                Recuperar senha
-              </button>
-            </Show>
-            <Show when={mode() !== "login"}>
-              <button type="button" class="link" onClick={() => setMode("login")}>
-                Já tem conta?
-              </button>
-            </Show>
+
+        <section class="ruler-stage" aria-label={t(props.lang, "agenda")}>
+          <div class="ruler-pulse-track" aria-hidden="true">
+            <span class="ruler-pulse-line" />
           </div>
+
+          <div class="ruler-grid">
+            <div class="ruler-head-cell hour-head">{t(props.lang, "hourCol")}</div>
+            <div class="ruler-head-cell">
+              <strong>Dra. Marina</strong>
+              <span>
+                {t(props.lang, "specCardio")} · {t(props.lang, "room1")}
+              </span>
+            </div>
+            <div class="ruler-head-cell">
+              <strong>Dr. Rafael</strong>
+              <span>
+                {t(props.lang, "specOdonto")} · {t(props.lang, "room2")}
+              </span>
+            </div>
+            <div class="ruler-head-cell">
+              <strong>Dra. Beatriz</strong>
+              <span>
+                {t(props.lang, "specGeneral")} · {t(props.lang, "room3")}
+              </span>
+            </div>
+
+            <div class="ruler-hour num">08:00</div>
+            <div class="ruler-cell">
+              <button
+                type="button"
+                class={`visit-block${linkedVisit() ? " linked" : ""}`}
+                aria-pressed={linkedVisit()}
+                onClick={() => setLinkedVisit(!linkedVisit())}
+              >
+                <span class="visit-top">
+                  <strong class="num">08:00–08:40</strong>
+                  <span class="visit-room">{t(props.lang, "room1")}</span>
+                </span>
+                <span class="visit-patient">Ana Beatriz Costa</span>
+                <span class="visit-status status-ok">
+                  <span aria-hidden="true">✓</span> {t(props.lang, "statusDone")}
+                </span>
+              </button>
+            </div>
+            <div class="ruler-cell empty-slot" />
+            <div class="ruler-cell empty-slot" />
+
+            <div class="ruler-hour num">08:30</div>
+            <div class="ruler-cell empty-slot" />
+            <div class="ruler-cell">
+              <div class="visit-block">
+                <span class="visit-top">
+                  <strong class="num">08:30–09:10</strong>
+                  <span class="visit-room">{t(props.lang, "room2")}</span>
+                </span>
+                <span class="visit-patient">Carlos Eduardo Melo</span>
+                <span class="visit-status status-confirmed">
+                  <span aria-hidden="true">●</span> {t(props.lang, "statusConfirmed")}
+                </span>
+              </div>
+            </div>
+            <div class="ruler-cell empty-slot" />
+
+            <div class="ruler-hour num">09:00</div>
+            <div class="ruler-cell empty-slot" />
+            <div class="ruler-cell empty-slot" />
+            <div class="ruler-cell">
+              <div class="visit-block">
+                <span class="visit-top">
+                  <strong class="num">09:00–09:30</strong>
+                  <span class="visit-room">{t(props.lang, "room3")}</span>
+                </span>
+                <span class="visit-patient">Fernanda Rocha</span>
+                <span class="visit-status status-confirmed">
+                  <span aria-hidden="true">●</span> {t(props.lang, "statusConfirmed")}
+                </span>
+              </div>
+            </div>
+
+            <div class="ruler-hour active-hour num">09:20</div>
+            <div class="ruler-cell fitin-slot">
+              <span class="fitin-ghost" aria-hidden="true">
+                {t(props.lang, "openSlotHint")}
+              </span>
+              <div class="visit-block fitin-block">
+                <span class="visit-top">
+                  <strong>{t(props.lang, "fitInTitle")}</strong>
+                  <span class="visit-room">{t(props.lang, "room1")}</span>
+                </span>
+                <span class="visit-patient">{t(props.lang, "fitInPatient")}</span>
+                <span class="visit-status status-fitin">
+                  <span aria-hidden="true">↗</span> {t(props.lang, "statusFitIn")}
+                </span>
+              </div>
+            </div>
+            <div class="ruler-cell empty-slot" />
+            <div class="ruler-cell empty-slot" />
+          </div>
+
+          <div class="ruler-mobile" aria-label={t(props.lang, "landingEyebrow")}>
+            <div class="m-ruler-row">
+              <span class="m-hour num">08:00</span>
+              <div class="visit-block">
+                <span class="visit-top">
+                  <strong>Dra. Marina</strong>
+                  <span class="visit-room">{t(props.lang, "room1")}</span>
+                </span>
+                <span class="visit-patient">Ana Beatriz Costa</span>
+                <span class="visit-status status-ok">
+                  <span aria-hidden="true">✓</span> {t(props.lang, "statusDone")}
+                </span>
+              </div>
+            </div>
+            <div class="m-ruler-row">
+              <span class="m-hour num">08:30</span>
+              <div class="visit-block">
+                <span class="visit-top">
+                  <strong>Dr. Rafael</strong>
+                  <span class="visit-room">{t(props.lang, "room2")}</span>
+                </span>
+                <span class="visit-patient">Carlos Eduardo Melo</span>
+                <span class="visit-status status-confirmed">
+                  <span aria-hidden="true">●</span> {t(props.lang, "statusConfirmed")}
+                </span>
+              </div>
+            </div>
+            <div class="m-ruler-row">
+              <span class="m-hour num">09:00</span>
+              <div class="visit-block">
+                <span class="visit-top">
+                  <strong>Dra. Beatriz</strong>
+                  <span class="visit-room">{t(props.lang, "room3")}</span>
+                </span>
+                <span class="visit-patient">Fernanda Rocha</span>
+                <span class="visit-status status-confirmed">
+                  <span aria-hidden="true">●</span> {t(props.lang, "statusConfirmed")}
+                </span>
+              </div>
+            </div>
+            <div class="m-ruler-row active-row">
+              <span class="m-hour active-hour num">09:20</span>
+              <div class="fitin-slot">
+                <span class="fitin-ghost" aria-hidden="true">
+                  {t(props.lang, "openSlotHint")}
+                </span>
+                <div class="visit-block fitin-block">
+                  <span class="visit-top">
+                    <strong>{t(props.lang, "fitInTitle")}</strong>
+                    <span class="visit-room">{t(props.lang, "room1")}</span>
+                  </span>
+                  <span class="visit-patient">Dra. Marina · {t(props.lang, "fitInPatient")}</span>
+                  <span class="visit-status status-fitin">
+                    <span aria-hidden="true">↗</span> {t(props.lang, "statusFitIn")}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <section class="auth-sheet" aria-label={authTitle()}>
+            <div class="auth-sheet-head">
+              <h2>{authTitle()}</h2>
+              <div class="auth-links">
+                <Show when={mode() === "login"}>
+                  <button type="button" class="link" onClick={() => setMode("register")}>
+                    {t(props.lang, "noAccount")}
+                  </button>
+                  <button type="button" class="link" onClick={() => setMode("forgot")}>
+                    {t(props.lang, "forgotLink")}
+                  </button>
+                </Show>
+                <Show when={mode() !== "login"}>
+                  <button type="button" class="link" onClick={() => setMode("login")}>
+                    {t(props.lang, "hasAccount")}
+                  </button>
+                </Show>
+              </div>
+            </div>
+
+            <form
+              class={`auth-form${mode() === "register" ? " is-register" : ""}`}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit();
+              }}
+            >
+              <Show when={mode() === "register"}>
+                <label class="field">
+                  <span>{t(props.lang, "clinicNameLabel")}</span>
+                  <input
+                    value={form().clinicName}
+                    onInput={(e) => set("clinicName")(e.currentTarget.value)}
+                  />
+                </label>
+                <label class="field">
+                  <span>{t(props.lang, "nameLabel")}</span>
+                  <input value={form().name} onInput={(e) => set("name")(e.currentTarget.value)} />
+                </label>
+              </Show>
+              <Show when={mode() !== "reset"}>
+                <label class="field">
+                  <span>{t(props.lang, "emailLabel")}</span>
+                  <input
+                    type="email"
+                    autocomplete="email"
+                    value={form().email}
+                    onInput={(e) => set("email")(e.currentTarget.value)}
+                  />
+                </label>
+              </Show>
+              <Show when={mode() !== "forgot"}>
+                <label class="field">
+                  <span>{t(props.lang, "passwordLabel")}</span>
+                  <input
+                    type="password"
+                    autocomplete={mode() === "login" ? "current-password" : "new-password"}
+                    value={form().password}
+                    onInput={(e) => set("password")(e.currentTarget.value)}
+                  />
+                </label>
+              </Show>
+              <button type="submit" class="btn primary auth-submit">
+                {authCta()}
+              </button>
+            </form>
+          </section>
+        </section>
+
+        <section
+          class={`billing-ledger${linkedVisit() ? " is-linked" : ""}`}
+          aria-label={t(props.lang, "billingFlowTitle")}
+        >
+          <div class="ledger-head">
+            <div class="ledger-title">
+              <h2>{t(props.lang, "billingFlowTitle")}</h2>
+              <Info text={t(props.lang, "billingFlowInfo")} />
+            </div>
+            <span class="sample-pill">{t(props.lang, "sampleTag")}</span>
+          </div>
+
+          <ol class="ledger-lines">
+            <li class="ledger-line">
+              <span class="ledger-step num">01</span>
+              <strong class="ledger-code num">GUIA-00001</strong>
+              <span class="ledger-detail">
+                08:00 · Dra. Marina · {t(props.lang, "sampleInsurer")} · {t(props.lang, "sampleProcedure")}
+              </span>
+              <span class="ledger-badge badge-claim">
+                <span aria-hidden="true">●</span> {t(props.lang, "stepClaim")}
+              </span>
+            </li>
+            <li class="ledger-line">
+              <span class="ledger-step num">02</span>
+              <strong class="ledger-code num">GLOSA-01</strong>
+              <span class="ledger-detail">GUIA-00001 · {t(props.lang, "sampleDenialReason")}</span>
+              <span class="ledger-badge badge-denial">
+                <span aria-hidden="true">▲</span> {t(props.lang, "stepDenial")}
+              </span>
+            </li>
+            <li class="ledger-line">
+              <span class="ledger-step num">03</span>
+              <strong class="ledger-code num">RECURSO-01</strong>
+              <span class="ledger-detail">GLOSA-01 · {t(props.lang, "sampleAppealDetail")}</span>
+              <span class="ledger-badge badge-appeal">
+                <span aria-hidden="true">✓</span> {t(props.lang, "stepAppeal")}
+              </span>
+            </li>
+          </ol>
         </section>
       </main>
-      <footer class="landing-foot">
-        Zevra · agenda, prontuário, convênios e faturamento para clínicas médicas e odontológicas.
-      </footer>
+
+      <footer class="landing-foot">{t(props.lang, "landingFoot")}</footer>
     </div>
   );
 }

@@ -5,12 +5,22 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /agenda, o prontuário/ })).toBeVisible();
+  const landingMobileOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(landingMobileOverflow).toBeLessThanOrEqual(0);
+
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /agenda, o prontuário/ })).toBeVisible();
+  await expect(page.getByText("Encaixe autorizado 09:20").first()).toBeVisible();
+  await expect(page.getByText("GUIA-00001", { exact: true })).toBeVisible();
   await page.getByLabel("E-mail").fill("capturas@zevra.example.com");
   await page.getByLabel("Senha").fill("zevra-exemplo-2026");
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Entrar na clínica", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Agenda" })).toBeVisible();
   await expect(page.getByText("Ana Beatriz Costa").first()).toBeVisible();
   await expect(page.getByLabel("Buscar paciente")).toBeVisible();
@@ -47,7 +57,7 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   await expect(page.getByText("Consulta médica")).toBeVisible();
 
   await page.getByRole("button", { name: /Faturamento/ }).click();
-  await expect(page.getByText("GUIA-00001")).toBeVisible();
+  await expect(page.getByText("GUIA-00001", { exact: true })).toBeVisible();
   await expect(page.getByText(/Código do procedimento divergente/)).toBeVisible();
   const aReceberBadge = page.getByRole("button", { name: /A receber/ });
   await expect(aReceberBadge).toHaveAttribute("aria-pressed", "false");

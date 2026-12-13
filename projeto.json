@@ -1,1 +1,30 @@
-{"nome":"Zevra","slug":"zevra","descricao":"Clínica médica e odontológica: agenda sem conflito, prontuário, convênios, guias e glosas","paleta":["#F7F8FA fundo-neutro","#FFFFFF superficie","#E3E6EA borda","#1A1D21 texto-e-botao-primario","#5F6B7A texto-secundario","#C2410C acento-laranja-queimado-fino"],"fontes":["Inter"],"forma":"grade de agenda por profissional com régua de horas, navegação textual à direita, raio 6, filete laranja-queimado de 2px no ativo, logo círculo com linha de pulso fina","navegacao":"coluna de navegação à direita que vira barra inferior com Mais no celular","anti_padrao":["sidebar larga à esquerda com grupos","topbar com abas horizontais","rail estreito de ícones","fundo tingido pastel","fonte display ou redonda"],"campo":"neutro enterprise #F7F8FA/branco com acento laranja-queimado matiz 17 só em filete, link, foco e ponto de status","layout":"Forma: grade de agenda; Navegação: coluna à direita; Anti-padrão: sidebar/topbar/rail dos vizinhos; Campo: neutro enterprise com acento fino; clínica médica e odontológica em SolidJS + Hono + node:sqlite"}
+{
+  "nome": "Zevra",
+  "slug": "zevra",
+  "descricao": "Clínica médica e odontológica: agenda sem conflito, prontuário, convênios, guias e glosas",
+  "paleta": [
+    "#431407 campo-laranja-queimado-profundo",
+    "#7C2D12 campo-laranja-queimado-quente",
+    "#C2410C acento-e-bloco-ativo",
+    "#FFF7ED texto-claro-sobre-campo",
+    "#F7F8FA fundo-area-logada",
+    "#FFFFFF superficie-grade-e-folha",
+    "#E3E6EA borda",
+    "#1A1D21 texto-primario",
+    "#5F6B7A texto-secundario"
+  ],
+  "fontes": ["Inter Variable"],
+  "forma": "landing como régua de horas do dia com colunas por profissional e sala sobre campo laranja-queimado profundo, encaixe 09:20 animado no vão livre, folha clara de acesso na faixa inferior da régua e linhas de faturamento ligadas à consulta; raio 6, logo círculo com linha de pulso fina",
+  "navegacao": "coluna de navegação à direita em laranja-queimado profundo com texto claro e bloco ativo #C2410C (evolução do filete de 2px), que vira barra inferior no mesmo campo com Mais no celular",
+  "anti_padrao": [
+    "hero 2 colunas com card flutuante à direita",
+    "campo branco dominante com filete colorido",
+    "grade de cards iguais",
+    "sidebar larga à esquerda com grupos",
+    "topbar com abas horizontais",
+    "rail estreito de ícones",
+    "estética veterinária"
+  ],
+  "campo": "evolução do neutro enterprise com filete #C2410C para campo laranja-queimado profundo (#431407/#7C2D12) ocupando a landing e a coluna de navegação logada, preservando a grade clínica neutra densa (#F7F8FA/#FFFFFF) no miolo",
+  "layout": "Forma: régua de horas e grade por profissional; Navegação: coluna à direita em laranja-queimado profundo com bloco ativo; Campo: laranja-queimado profundo na landing e no selo logado, grade neutra densa no trabalho; clínica médica e odontológica em SolidJS + Hono + node:sqlite"
+}

@@ -27,10 +27,15 @@ try {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForTimeout(600);
   await page.screenshot({ path: "capturas/landing-1440.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "capturas/landing-390.png" });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByLabel("E-mail").fill("capturas@zevra.example.com");
   await page.getByLabel("Senha").fill("zevra-exemplo-2026");
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Entrar na clínica", exact: true }).click();
   await page.getByRole("heading", { name: "Agenda" }).waitFor();
   await page.waitForTimeout(400);
   await page.screenshot({ path: "capturas/agenda-1440.png" });
