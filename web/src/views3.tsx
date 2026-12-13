@@ -91,10 +91,10 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
         </div>
       </div>
       <div class="toolbar">
-        <Info text="A guia nasce do atendimento com o preço da tabela. Glosa é o corte do convênio: eu registro o motivo, entro com recurso e acompanho a decisão." />
+        <Info text="A guia nasce do atendimento com o preço da tabela. Glosa é o corte do convênio: motivo registrado, recurso e decisão acompanhada." />
         <span class="spacer" />
         <button type="button" class="btn primary" onClick={() => open("new")}>
-          Eu lanço uma conta
+          Lançar conta
         </button>
       </div>
       <div class="table-wrap">
@@ -134,7 +134,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
                   <td class="row-actions">
                     <Show when={bill.balanceCents > 0}>
                       <button type="button" class="link" onClick={() => open("receive", bill)}>
-                        Eu recebo
+                        Receber
                       </button>
                       <button type="button" class="link" onClick={() => open("glosa", bill)}>
                         Glosa
@@ -147,7 +147,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
           </tbody>
         </table>
       </div>
-      <h2 class="section-title">Minhas glosas</h2>
+      <h2 class="section-title">Glosas</h2>
       <div class="table-wrap">
         <table class="table">
           <thead>
@@ -156,7 +156,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
               <th>Motivo</th>
               <th class="right">Valor</th>
               <th>Situação</th>
-              <th>Meu recurso</th>
+              <th>Recurso</th>
               <th />
             </tr>
           </thead>
@@ -184,7 +184,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
                   <td class="row-actions">
                     <Show when={glosa.status === "aberta"}>
                       <button type="button" class="link" onClick={() => glosaAct(glosa.id, "appeal")}>
-                        Eu recorro
+                        Recorrer
                       </button>
                     </Show>
                     <Show when={glosa.status === "aberta" || glosa.status === "em_recurso"}>
@@ -203,13 +203,13 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
         <Modal
           heading={
             modal()!.kind === "receive"
-              ? "Eu registro o recebimento"
+              ? "Registrar recebimento"
               : modal()!.kind === "glosa"
-                ? "Eu registro a glosa"
+                ? "Registrar glosa"
                 : modal()!.kind === "new"
-                  ? "Eu lanço uma conta"
+                  ? "Lançar conta"
                   : modal()!.kind.startsWith("appeal")
-                    ? "Meu recurso da glosa"
+                    ? "Recurso da glosa"
                     : "Decisão da glosa"
           }
           onClose={() => setModal(null)}
@@ -255,7 +255,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
             </Show>
             <Show when={modal()!.kind.startsWith("appeal")}>
               <label class="field wide">
-                <span>Texto do meu recurso</span>
+                <span>Texto do recurso</span>
                 <textarea
                   rows={4}
                   value={form().appeal}
@@ -284,7 +284,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
               class="btn primary"
               onClick={() => (modal()!.kind.includes(":") ? saveGlosa() : save())}
             >
-              Eu salvo
+              Salvar
             </button>
           </div>
         </Modal>

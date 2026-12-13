@@ -40,7 +40,7 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
     <section>
       <div class="toolbar">
         <label class="field grow">
-          <span>Buscar meu paciente</span>
+          <span>Buscar paciente</span>
           <input
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
@@ -48,7 +48,7 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
           />
         </label>
         <button type="button" class="btn primary" onClick={() => open()}>
-          Eu cadastro um paciente
+          Cadastrar paciente
         </button>
       </div>
       <div class="table-wrap">
@@ -82,7 +82,7 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
                   <td class="num">{fmtDay(patient.birthDate)}</td>
                   <td>
                     <button type="button" class="link" onClick={() => open(patient)}>
-                      Eu edito
+                      Editar
                     </button>
                   </td>
                 </tr>
@@ -95,10 +95,7 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
         <p class="empty">Nenhum paciente aqui ainda.</p>
       </Show>
       <Show when={editing()}>
-        <Modal
-          heading={editing()?.id ? "Meu paciente" : "Eu cadastro um paciente"}
-          onClose={() => setEditing(null)}
-        >
+        <Modal heading={editing()?.id ? "Paciente" : "Cadastrar paciente"} onClose={() => setEditing(null)}>
           <div class="form-grid">
             <PhotoField
               label="Foto do paciente"
@@ -149,7 +146,7 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
               Cancelar
             </button>
             <button type="button" class="btn primary" onClick={save}>
-              Eu salvo
+              Salvar
             </button>
           </div>
         </Modal>
@@ -201,10 +198,10 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
   return (
     <section>
       <div class="toolbar">
-        <Info text="Profissional ativo conta no limite do meu plano. Quem saiu, eu marco como inativo e o histórico fica." />
+        <Info text="Profissional ativo conta no limite do plano. Quem saiu é marcado como inativo e o histórico fica." />
         <span class="spacer" />
         <button type="button" class="btn primary" onClick={() => open()}>
-          Eu cadastro um profissional
+          Cadastrar profissional
         </button>
       </div>
       <div class="table-wrap">
@@ -243,7 +240,7 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
                   </td>
                   <td>
                     <button type="button" class="link" onClick={() => open(prof)}>
-                      Eu edito
+                      Editar
                     </button>
                   </td>
                 </tr>
@@ -252,7 +249,7 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
           </tbody>
         </table>
       </div>
-      <h2 class="section-title">Minhas salas</h2>
+      <h2 class="section-title">Salas</h2>
       <div class="table-wrap">
         <table class="table">
           <thead>
@@ -291,12 +288,12 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
           />
         </label>
         <button type="button" class="btn ghost" onClick={saveRoom}>
-          Eu adiciono a sala
+          Adicionar sala
         </button>
       </div>
       <Show when={editing()}>
         <Modal
-          heading={editing()?.id ? "Meu profissional" : "Eu cadastro um profissional"}
+          heading={editing()?.id ? "Profissional" : "Cadastrar profissional"}
           onClose={() => setEditing(null)}
         >
           <div class="form-grid">
@@ -345,7 +342,7 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
               Cancelar
             </button>
             <button type="button" class="btn primary" onClick={save}>
-              Eu salvo
+              Salvar
             </button>
           </div>
         </Modal>

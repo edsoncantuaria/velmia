@@ -1,8 +1,8 @@
 # Zevra
 
-Administro mi clínica médica y odontológica: agenda por profesional y sala con bloqueo de conflictos y encajes, pacientes y profesionales con foto, historia clínica con evolución y adjuntos, convenios con tabla de procedimientos, guías, glosas con recurso, cuentas por cobrar, recordatorio por correo e informe por período.
+Clínica médica y odontológica: agenda por profesional y sala con bloqueo de conflictos y encajes, pacientes y profesionales con foto, historia clínica con evolución y adjuntos, convenios con tabla de procedimientos, guías, glosas con recurso, cuentas por cobrar, recordatorio por correo e informe por período.
 
-![Mi agenda](capturas/agenda-1440.png)
+![Agenda](capturas/agenda-1440.png)
 
 ## Stack
 

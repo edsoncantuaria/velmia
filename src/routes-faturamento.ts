@@ -84,7 +84,7 @@ export function registerFaturamento(app: Hono, ctx: Context) {
     if (amount <= 0)
       throw new HttpError(
         400,
-        "Não tenho valor para esse procedimento: cadastre o preço no convênio ou o valor particular.",
+        "Sem valor para esse procedimento: cadastre o preço no convênio ou o valor particular.",
       );
     const count = db.get<{ n: number }>(
       "SELECT COUNT(*) AS n FROM bills WHERE clinic_id = ?",
@@ -145,7 +145,7 @@ export function registerFaturamento(app: Hono, ctx: Context) {
     const input = await body(c, z.object({ amountCents: money.min(1) }));
     const bill = billRows(me.clinicId).find((b) => b.id === param(c))!;
     if (input.amountCents > bill.balanceCents)
-      throw new HttpError(400, "Eu não recebo mais do que o saldo dessa guia.");
+      throw new HttpError(400, "Recebimento maior do que o saldo dessa guia não é aceito.");
     db.run(
       "UPDATE bills SET paid_cents = paid_cents + ?, paid_at = ? WHERE id = ?",
       input.amountCents,
@@ -166,7 +166,7 @@ export function registerFaturamento(app: Hono, ctx: Context) {
     );
     const bill = billRows(me.clinicId).find((b) => b.id === param(c))!;
     if (input.amountCents > bill.balanceCents)
-      throw new HttpError(400, "Minha glosa não passa do saldo dessa guia.");
+      throw new HttpError(400, "A glosa não passa do saldo dessa guia.");
     const glosaId = id("glo");
     db.run(
       `INSERT INTO glosas (id, clinic_id, bill_id, reason, amount_cents, status, created_at)

@@ -212,7 +212,7 @@ export function seedDemo(db: Db, now = new Date()) {
       patients.ana,
       aptIds[0],
       profs.marina,
-      "Paciente relata melhora da dispneia. Pressão 120/80, ausculta sem sopros. Mantenho a medicação e peço retorno em 30 dias.",
+      "Paciente relata melhora da dispneia. Pressão 120/80, ausculta sem sopros. Medicação mantida; retorno em 30 dias.",
       "Consulta cardiológica e revisão de exames.",
       nowIso(),
     );

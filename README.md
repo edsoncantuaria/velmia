@@ -1,20 +1,20 @@
 # Zevra
 
-Eu administro a minha clínica médica e odontológica: agenda por profissional e sala com trava de conflito e encaixe, pacientes e profissionais com foto, prontuário com evolução e anexo, convênios com tabela de procedimentos, guias, glosas com recurso, contas a receber, lembrete por e-mail e relatório por período.
+Clínica médica e odontológica: agenda por profissional e sala com trava de conflito e encaixe, pacientes e profissionais com foto, prontuário com evolução e anexo, convênios com tabela de procedimentos, guias, glosas com recurso, contas a receber, lembrete por e-mail e relatório por período.
 
-![Minha agenda](capturas/agenda-1440.png)
+![Agenda](capturas/agenda-1440.png)
 
-![Meu faturamento](capturas/faturamento-1440.png)
+![Faturamento](capturas/faturamento-1440.png)
 
-## O que eu faço aqui
+## Funcionalidades
 
-- **Minha agenda** — grade do dia por profissional só com horas ocupadas, busca e chips por profissional, lista cronológica no celular, marcador de agora, detalhe no modal, status agendado/confirmado/atendido/faltou/cancelado, encaixe marcado e trava de conflito de profissional ou sala.
-- **Meus pacientes / Minha equipe e salas** — cadastro com foto (upload, prévia, troca e remoção), especialidade e registro do profissional.
-- **Meus prontuários** — evolução, procedimentos feitos e anexo em PDF ou imagem.
-- **Meus convênios** — convênio com registro ANS e prazo, procedimentos com código e tabela de preços por convênio.
-- **Meu faturamento** — guia gerada do atendimento pelo preço da tabela, recebimento parcial, glosa com motivo, recurso e decisão, contas a receber.
-- **Meu relatório** — atendimentos por período e profissional, faltas e faturamento.
-- **Meu plano** — limites por plano e cobrança Pix, Mercado Pago ou Stripe de 1 a 12 vezes, com pagamento parcial. Sem provedor configurado, eu aviso o que falta.
+- **Agenda** — grade do dia por profissional só com horas ocupadas, busca e chips por profissional, lista cronológica no celular, marcador de agora, detalhe no modal, status agendado/confirmado/atendido/faltou/cancelado, encaixe marcado e trava de conflito de profissional ou sala.
+- **Pacientes / Equipe e salas** — cadastro com foto (upload, prévia, troca e remoção), especialidade e registro do profissional.
+- **Prontuários** — evolução, procedimentos feitos e anexo em PDF ou imagem.
+- **Convênios** — convênio com registro ANS e prazo, procedimentos com código e tabela de preços por convênio.
+- **Faturamento** — guia gerada do atendimento pelo preço da tabela, recebimento parcial, glosa com motivo, recurso e decisão, contas a receber.
+- **Relatório** — atendimentos por período e profissional, faltas e faturamento.
+- **Plano** — limites por plano e cobrança Pix, Mercado Pago ou Stripe de 1 a 12 vezes, com pagamento parcial. Sem provedor configurado, o sistema avisa o que falta.
 
 Interface em português, inglês e espanhol. Conta com sessão real e recuperação de senha por e-mail SMTP.
 
@@ -30,7 +30,7 @@ npm run build
 SEED_DEMO=1 npm start   # dados fictícios de demonstração, identificados como exemplo
 ```
 
-Sem `SEED_DEMO`, eu começo vazio e crio a primeira conta na tela inicial. O seed também roda com `npm run seed`.
+Sem `SEED_DEMO`, o sistema começa vazio e a primeira conta é criada na tela inicial. O seed também roda com `npm run seed`.
 
 ## Configuração
 

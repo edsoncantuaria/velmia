@@ -28,17 +28,17 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.screenshot({ path: "capturas/landing-1440.png" });
-  await page.getByLabel("Meu e-mail").fill("capturas@zevra.example.com");
-  await page.getByLabel("Minha senha").fill("zevra-exemplo-2026");
-  await page.getByRole("button", { name: "Eu entro", exact: true }).click();
-  await page.getByRole("heading", { name: "Minha agenda" }).waitFor();
+  await page.getByLabel("E-mail").fill("capturas@zevra.example.com");
+  await page.getByLabel("Senha").fill("zevra-exemplo-2026");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("heading", { name: "Agenda" }).waitFor();
   await page.waitForTimeout(400);
   await page.screenshot({ path: "capturas/agenda-1440.png" });
   for (const [nav, file] of [
-    ["Meus pacientes", "pacientes"],
-    ["Meus prontuários", "prontuario"],
-    ["Meu faturamento", "faturamento"],
-    ["Meu relatório", "relatorio"],
+    ["Pacientes", "pacientes"],
+    ["Prontuários", "prontuario"],
+    ["Faturamento", "faturamento"],
+    ["Relatório", "relatorio"],
   ]) {
     await page.getByRole("button", { name: new RegExp(nav) }).click();
     await page.waitForTimeout(400);

@@ -41,7 +41,7 @@ export function registerCadastros(app: Hono, ctx: Context) {
     if (count >= planOf(me.plan).maxPatients)
       throw new HttpError(
         402,
-        `Meu plano ${planOf(me.plan).name} guarda até ${planOf(me.plan).maxPatients} pacientes. Suba de plano para cadastrar mais.`,
+        `O plano ${planOf(me.plan).name} guarda até ${planOf(me.plan).maxPatients} pacientes. Suba de plano para cadastrar mais.`,
       );
     if (input.insuranceId) own("insurances", input.insuranceId, me.clinicId);
     const patientId = id("pat");
@@ -113,7 +113,7 @@ export function registerCadastros(app: Hono, ctx: Context) {
     if (count >= planOf(me.plan).maxProfessionals)
       throw new HttpError(
         402,
-        `Meu plano ${planOf(me.plan).name} tem até ${planOf(me.plan).maxProfessionals} profissionais ativos. Suba de plano para cadastrar mais.`,
+        `O plano ${planOf(me.plan).name} tem até ${planOf(me.plan).maxProfessionals} profissionais ativos. Suba de plano para cadastrar mais.`,
       );
     const profId = id("pro");
     db.run(

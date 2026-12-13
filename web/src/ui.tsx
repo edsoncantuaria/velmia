@@ -180,11 +180,11 @@ export function PhotoField(props: {
   const pick = (file: File | undefined) => {
     if (!file) return;
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      props.onError("Eu aceito foto em PNG, JPEG ou WebP.");
+      props.onError("Foto aceita em PNG, JPEG ou WebP.");
       return;
     }
     if (file.size > 1_000_000) {
-      props.onError("Minha foto precisa ter no máximo 1 MB.");
+      props.onError("A foto precisa ter no máximo 1 MB.");
       return;
     }
     const reader = new FileReader();
@@ -206,7 +206,7 @@ export function PhotoField(props: {
           <img class="avatar" src={props.value} alt="Foto escolhida" />
         </Show>
         <button type="button" class="btn ghost" onClick={() => input?.click()}>
-          {props.value ? "Eu troco a foto" : "Eu escolho a foto"}
+          {props.value ? "Trocar foto" : "Escolher foto"}
         </button>
         <Show when={props.value}>
           <button type="button" class="btn ghost danger" onClick={() => props.onChange("")}>

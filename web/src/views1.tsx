@@ -67,7 +67,7 @@ export function Agenda(props: {
       if (current?.id) await put(`/api/appointments/${current.id}`, payload);
       else await post("/api/appointments", payload);
       setEditing(null);
-      props.notify("Consulta salva na minha agenda.", false, {
+      props.notify("Consulta salva na agenda.", false, {
         label: "Agendar outra consulta",
         run: () => open(),
       });
@@ -107,14 +107,14 @@ export function Agenda(props: {
   return (
     <section>
       <div class="toolbar">
-        <DateField label="Meu dia" value={props.day} onChange={props.setDay} />
+        <DateField label="Dia" value={props.day} onChange={props.setDay} />
         <button type="button" class="btn ghost" onClick={() => props.setDay(todayLocal())}>
           Hoje
         </button>
-        <Info text="Eu travo conflito de horário do mesmo profissional ou da mesma sala. Encaixe é a exceção que você marca de propósito." />
+        <Info text="Conflito de horário do mesmo profissional ou da mesma sala é travado. Encaixe é a exceção marcada de propósito." />
         <span class="spacer" />
         <button type="button" class="btn primary" onClick={() => open()}>
-          Eu agendo uma consulta
+          Agendar consulta
         </button>
       </div>
       <div class="clean-toolbar">
@@ -152,9 +152,7 @@ export function Agenda(props: {
       </div>
       <Show
         when={props.data.professionals.length}
-        fallback={
-          <p class="empty">Cadastre um profissional em Minha equipe e salas para eu montar a agenda.</p>
-        }
+        fallback={<p class="empty">Cadastre um profissional em Equipe e salas para montar a agenda.</p>}
       >
         <div class="agenda-wrap">
           <table class="agenda">
@@ -216,7 +214,7 @@ export function Agenda(props: {
           <div class="empty">
             <p>Nenhuma consulta neste dia.</p>
             <button type="button" class="btn primary" onClick={() => open()}>
-              Eu agendo uma consulta
+              Agendar consulta
             </button>
           </div>
         </Show>
@@ -238,13 +236,10 @@ export function Agenda(props: {
         </div>
       </Show>
       <Show when={editing()}>
-        <Modal
-          heading={editing()?.id ? "Minha consulta" : "Eu agendo uma consulta"}
-          onClose={() => setEditing(null)}
-        >
+        <Modal heading={editing()?.id ? "Consulta" : "Agendar consulta"} onClose={() => setEditing(null)}>
           <div class="form-grid">
             <Picker
-              label="Meu paciente"
+              label="Paciente"
               value={form().patientId}
               onChange={set("patientId")}
               options={props.data.patients.map((p) => ({ value: p.id, label: p.name }))}
@@ -312,7 +307,7 @@ export function Agenda(props: {
               onChange={set("fitIn")}
               options={[
                 { value: "nao", label: "Não, horário normal" },
-                { value: "sim", label: "Sim, eu autorizo o encaixe" },
+                { value: "sim", label: "Sim, autorizar encaixe" },
               ]}
             />
             <label class="field wide">
@@ -346,7 +341,7 @@ export function Agenda(props: {
                         );
                       }}
                     >
-                      Eu envio o lembrete por e-mail
+                      Enviar lembrete por e-mail
                     </button>
                     <button
                       type="button"
@@ -357,14 +352,14 @@ export function Agenda(props: {
                           await post("/api/bills/from-appointment", {
                             appointmentId: editing()!.id,
                           });
-                          props.notify("Guia gerada no meu faturamento.");
+                          props.notify("Guia gerada no faturamento.");
                           await props.reload();
                         } catch (err) {
                           props.notify((err as Error).message, true);
                         }
                       }}
                     >
-                      Eu gero a guia
+                      Gerar guia
                     </button>
                   </span>
                 </Show>
@@ -375,7 +370,7 @@ export function Agenda(props: {
               Cancelar
             </button>
             <button type="button" class="btn primary" onClick={save}>
-              Eu salvo
+              Salvar
             </button>
           </div>
         </Modal>

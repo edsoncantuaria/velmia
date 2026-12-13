@@ -40,7 +40,7 @@ export function Report(props: { notify: Notify }) {
         <DateField label="De" value={from()} onChange={setFrom} />
         <DateField label="Até" value={to()} onChange={setTo} />
         <button type="button" class="btn primary" onClick={load}>
-          Eu vejo o período
+          Ver período
         </button>
       </div>
       <Show when={report()}>
@@ -173,7 +173,7 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
       <Show when={data()}>
         <div class="summary-strip">
           <div>
-            <span>Meu plano atual</span>
+            <span>Plano atual</span>
             <strong>{data()!.plans.find((p) => p.key === data()!.plan)?.name}</strong>
           </div>
           <div>
@@ -213,12 +213,12 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
           </table>
         </div>
         <h2 class="section-title">
-          Eu pago meu plano
-          <Info text="Posso pagar uma parte agora e o resto depois, em 1 a 12 vezes. Sem provedor configurado, eu aviso o que falta em vez de fingir a cobrança." />
+          Pagar plano
+          <Info text="Pagamento parcial: uma parte agora e o resto depois, em 1 a 12 vezes. Sem provedor configurado, o sistema avisa o que falta em vez de fingir a cobrança." />
         </h2>
         <div class="toolbar">
           <Picker
-            label="Plano que eu quero"
+            label="Plano"
             value={form().plan}
             onChange={(v) => {
               const plan = data()!.plans.find((p) => p.key === v);
@@ -234,7 +234,7 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
             }))}
           />
           <Picker
-            label="Como eu pago"
+            label="Forma de pagamento"
             value={form().provider}
             onChange={(v) => setForm({ ...form(), provider: v })}
             options={[
@@ -253,7 +253,7 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
             ]}
           />
           <label class="field">
-            <span>Quanto eu pago agora (R$)</span>
+            <span>Valor a pagar agora (R$)</span>
             <input
               inputMode="decimal"
               value={form().amount}
@@ -270,7 +270,7 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
             }))}
           />
           <button type="button" class="btn primary" onClick={checkout}>
-            Eu gero a cobrança
+            Gerar cobrança
           </button>
         </div>
         <div class="table-wrap">

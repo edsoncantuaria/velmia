@@ -23,11 +23,11 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
   const attach = (file: File | undefined) => {
     if (!file) return;
     if (!["application/pdf", "image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      props.notify("Eu aceito anexo em PDF, PNG, JPEG ou WebP.", true);
+      props.notify("Anexo aceito em PDF, PNG, JPEG ou WebP.", true);
       return;
     }
     if (file.size > 2_000_000) {
-      props.notify("Meu anexo precisa ter no máximo 2 MB.", true);
+      props.notify("O anexo precisa ter no máximo 2 MB.", true);
       return;
     }
     const reader = new FileReader();
@@ -70,14 +70,14 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
           value={patientId()}
           onChange={setPatientId}
           options={[
-            { value: "", label: "Todos os meus pacientes" },
+            { value: "", label: "Todos os pacientes" },
             ...props.data.patients.map((p) => ({ value: p.id, label: p.name })),
           ]}
         />
-        <Info text="Cada evolução fica ligada ao paciente, ao profissional e, quando eu escolho, à consulta do dia." />
+        <Info text="Cada evolução fica ligada ao paciente, ao profissional e, quando selecionada, à consulta do dia." />
         <span class="spacer" />
         <button type="button" class="btn primary" onClick={start}>
-          Eu registro uma evolução
+          Registrar evolução
         </button>
       </div>
       <div class="record-list">
@@ -112,7 +112,7 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
         </Show>
       </div>
       <Show when={open()}>
-        <Modal heading="Eu registro uma evolução" onClose={() => setOpen(false)}>
+        <Modal heading="Registrar evolução" onClose={() => setOpen(false)}>
           <div class="form-grid">
             <Picker
               label="Paciente"
@@ -144,16 +144,16 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
               ]}
             />
             <label class="field wide">
-              <span>Minha evolução</span>
+              <span>Evolução</span>
               <textarea
                 rows={5}
                 value={form().evolution}
                 onInput={(e) => set("evolution")(e.currentTarget.value)}
-                placeholder="O que eu observei, o que eu orientei, o que eu peço de retorno…"
+                placeholder="Observações, orientações, retorno solicitado…"
               />
             </label>
             <label class="field wide">
-              <span>Procedimentos que eu fiz</span>
+              <span>Procedimentos realizados</span>
               <textarea
                 rows={2}
                 value={form().proceduresDone}
@@ -164,7 +164,7 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
               <span>Anexo (exame, imagem, PDF)</span>
               <div class="photo-field">
                 <button type="button" class="btn ghost" onClick={() => fileInput?.click()}>
-                  {form().attachmentName ? "Eu troco o anexo" : "Eu escolho o anexo"}
+                  {form().attachmentName ? "Trocar anexo" : "Escolher anexo"}
                 </button>
                 <Show when={form().attachmentName}>
                   <span>{form().attachmentName}</span>
@@ -192,7 +192,7 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
               Cancelar
             </button>
             <button type="button" class="btn primary" onClick={save}>
-              Eu salvo
+              Salvar
             </button>
           </div>
         </Modal>
@@ -290,11 +290,11 @@ export function Insurances(props: { data: Data; reload: () => Promise<void>; not
             )
           }
         >
-          Eu cadastro o convênio
+          Cadastrar convênio
         </button>
       </div>
       <h2 class="section-title">
-        Minha tabela de procedimentos
+        Tabela de procedimentos
         <Info text="O valor particular vale quando não há preço do convênio. A guia nasce com o preço da tabela do convênio do paciente." />
       </h2>
       <div class="table-wrap">
@@ -367,7 +367,7 @@ export function Insurances(props: { data: Data; reload: () => Promise<void>; not
             )
           }
         >
-          Eu cadastro
+          Cadastrar
         </button>
       </div>
       <div class="toolbar">
@@ -407,7 +407,7 @@ export function Insurances(props: { data: Data; reload: () => Promise<void>; not
             )
           }
         >
-          Eu salvo o preço
+          Salvar preço
         </button>
       </div>
     </section>

@@ -1,8 +1,8 @@
 # Zevra
 
-I run my medical and dental clinic: schedule by professional and room with conflict locking and fit-ins, patients and professionals with photos, clinical records with notes and attachments, insurers with procedure price tables, claim forms, denials with appeals, receivables, email reminders and period reports.
+Medical and dental clinic: schedule by professional and room with conflict locking and fit-ins, patients and professionals with photos, clinical records with notes and attachments, insurers with procedure price tables, claim forms, denials with appeals, receivables, email reminders and period reports.
 
-![My schedule](capturas/agenda-1440.png)
+![Schedule](capturas/agenda-1440.png)
 
 ## Stack
 

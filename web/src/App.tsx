@@ -212,7 +212,7 @@ export default function App() {
                     onClick={() => go(item.view)}
                   >
                     <span aria-hidden="true">{item.icon}</span>
-                    {t(lang(), item.key).replace(/^Meus? |^Minha |^My |^Mi |^Mis /, "")}
+                    {t(lang(), item.key)}
                   </button>
                 )}
               </For>
@@ -275,7 +275,7 @@ function Landing(props: {
         await post("/api/auth/login", { email: form().email, password: form().password });
       else if (mode() === "forgot") {
         await post("/api/auth/forgot", { email: form().email });
-        props.notify("Se esse e-mail tiver conta, eu envio o link de recuperação.");
+        props.notify("Se esse e-mail tiver conta, o link de recuperação será enviado.");
         setMode("login");
         return;
       } else {
@@ -301,10 +301,10 @@ function Landing(props: {
       </header>
       <main class="landing-main">
         <section class="landing-copy">
-          <h1>Minha clínica com a agenda, o prontuário e o convênio no mesmo lugar.</h1>
+          <h1>Clínica com a agenda, o prontuário e o convênio no mesmo lugar.</h1>
           <p>
-            Eu agendo sem conflito de profissional ou sala, registro a evolução com anexo, gero a guia pelo
-            preço da tabela e acompanho a glosa até a decisão.
+            Agendamento sem conflito de profissional ou sala, evolução com anexo, guia pelo preço da tabela e
+            glosa acompanhada até a decisão.
           </p>
           <ul class="landing-list">
             <li>Agenda por profissional e sala, com encaixe marcado</li>
@@ -338,26 +338,26 @@ function Landing(props: {
         <section class="auth-card" aria-label="Conta">
           <h2>
             {mode() === "register"
-              ? "Eu crio minha conta"
+              ? "Criar conta"
               : mode() === "forgot"
-                ? "Eu recupero minha senha"
+                ? "Recuperar senha"
                 : mode() === "reset"
-                  ? "Eu escolho uma nova senha"
-                  : "Eu entro na minha clínica"}
+                  ? "Escolher nova senha"
+                  : "Entrar na clínica"}
           </h2>
           <Show when={mode() === "register"}>
             <label class="field">
-              <span>Nome da minha clínica</span>
+              <span>Nome da clínica</span>
               <input value={form().clinicName} onInput={(e) => set("clinicName")(e.currentTarget.value)} />
             </label>
             <label class="field">
-              <span>Meu nome</span>
+              <span>Nome</span>
               <input value={form().name} onInput={(e) => set("name")(e.currentTarget.value)} />
             </label>
           </Show>
           <Show when={mode() !== "reset"}>
             <label class="field">
-              <span>Meu e-mail</span>
+              <span>E-mail</span>
               <input
                 type="email"
                 autocomplete="email"
@@ -368,7 +368,7 @@ function Landing(props: {
           </Show>
           <Show when={mode() !== "forgot"}>
             <label class="field">
-              <span>Minha senha</span>
+              <span>Senha</span>
               <input
                 type="password"
                 autocomplete={mode() === "login" ? "current-password" : "new-password"}
@@ -381,23 +381,23 @@ function Landing(props: {
             {mode() === "register"
               ? t(props.lang, "create")
               : mode() === "forgot"
-                ? "Eu peço o link"
+                ? "Pedir link"
                 : mode() === "reset"
-                  ? "Eu troco minha senha"
+                  ? "Trocar senha"
                   : t(props.lang, "enter")}
           </button>
           <div class="auth-links">
             <Show when={mode() === "login"}>
               <button type="button" class="link" onClick={() => setMode("register")}>
-                Ainda não tenho conta
+                Ainda sem conta
               </button>
               <button type="button" class="link" onClick={() => setMode("forgot")}>
-                Esqueci minha senha
+                Recuperar senha
               </button>
             </Show>
             <Show when={mode() !== "login"}>
               <button type="button" class="link" onClick={() => setMode("login")}>
-                Já tenho conta
+                Já tem conta?
               </button>
             </Show>
           </div>

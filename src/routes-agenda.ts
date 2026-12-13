@@ -45,7 +45,7 @@ export function registerAgenda(app: Hono, ctx: Context) {
   });
   const checkSlot = (me: SessionUser, input: z.infer<typeof appointmentSchema>, excludeId = "") => {
     if (input.endsAt <= input.startsAt)
-      throw new HttpError(400, "Meu horário de fim precisa ser depois do início.");
+      throw new HttpError(400, "O horário de fim precisa ser depois do início.");
     own("patients", input.patientId, me.clinicId);
     own("professionals", input.professionalId, me.clinicId);
     own("rooms", input.roomId, me.clinicId);
@@ -129,8 +129,7 @@ export function registerAgenda(app: Hono, ctx: Context) {
       me.clinicId,
     );
     if (!row) throw new HttpError(404, "Não encontrei essa consulta.");
-    if (!row.patientEmail)
-      throw new HttpError(400, "Meu paciente não tem e-mail cadastrado para eu lembrar.");
+    if (!row.patientEmail) throw new HttpError(400, "Paciente sem e-mail cadastrado para lembrete.");
     const [day, time] = row.startsAt.split("T");
     await sendMail(
       row.patientEmail,

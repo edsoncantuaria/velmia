@@ -40,7 +40,7 @@ export function createApp(deps: AppDeps) {
       }),
     );
     if (db.get("SELECT id FROM users WHERE email = ?", input.email.toLowerCase()))
-      throw new HttpError(409, "Já tenho uma conta com esse e-mail. Entre nela.");
+      throw new HttpError(409, "Já existe conta com esse e-mail. Entre nela.");
     const clinicId = id("cli");
     const userId = id("usr");
     db.tx(() => {
@@ -120,7 +120,7 @@ export function createApp(deps: AppDeps) {
     );
     await sendMail(
       input.email.toLowerCase(),
-      "Recuperar minha senha no Zevra",
+      "Recuperar senha no Zevra",
       `Você pediu para recuperar sua senha.\n\nAbra ${paymentEnv.appUrl}/?reset=${reset} em até 1 hora e escolha uma nova senha.\nSe não foi você, ignore este e-mail.`,
     );
     return c.json({ ok: true });

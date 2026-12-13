@@ -28,9 +28,9 @@ export const planOf = (key: string) => PLANS.find((p) => p.key === key) ?? PLANS
 
 export function splitInstallments(amountCents: number, installments: number): number[] {
   if (!Number.isInteger(installments) || installments < 1 || installments > 12)
-    throw new HttpError(400, "Eu parcelo de 1 a 12 vezes.");
+    throw new HttpError(400, "Parcelamento de 1 a 12 vezes.");
   if (!Number.isInteger(amountCents) || amountCents < 100)
-    throw new HttpError(400, "Eu cobro a partir de R$ 1,00.");
+    throw new HttpError(400, "Cobrança a partir de R$ 1,00.");
   const base = Math.floor(amountCents / installments);
   const rest = amountCents - base * installments;
   return Array.from({ length: installments }, (_, i) => base + (i < rest ? 1 : 0));
