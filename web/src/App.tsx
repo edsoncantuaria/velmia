@@ -2,7 +2,8 @@ import { createSignal, For, onMount, Show } from "solid-js";
 import { api, post, todayLocal } from "./api";
 import { t, type Key, type Lang } from "./i18n";
 import type { Data } from "./types";
-import { Logo, Picker } from "./ui";
+import { Logo } from "./ui";
+import { LanguagePicker } from "./language-picker";
 import { Agenda } from "./views1";
 import { Patients, Team } from "./views-patients";
 import { Insurances, Records } from "./views2";
@@ -130,16 +131,7 @@ export default function App() {
                   <p>{me()!.clinicName}</p>
                 </div>
                 <div class="head-actions">
-                  <Picker
-                    label={t(lang(), "language")}
-                    value={lang()}
-                    onChange={changeLang}
-                    options={[
-                      { value: "pt", label: "Português" },
-                      { value: "en", label: "English" },
-                      { value: "es", label: "Español" },
-                    ]}
-                  />
+                  <LanguagePicker label={t(lang(), "language")} value={lang()} onChange={changeLang} />
                 </div>
               </header>
               <Show when={view() === "agenda"}>
@@ -288,16 +280,7 @@ function Landing(props: {
           <Logo />
           <strong>Zevra</strong>
         </span>
-        <Picker
-          label={t(props.lang, "language")}
-          value={props.lang}
-          onChange={props.changeLang}
-          options={[
-            { value: "pt", label: "Português" },
-            { value: "en", label: "English" },
-            { value: "es", label: "Español" },
-          ]}
-        />
+        <LanguagePicker label={t(props.lang, "language")} value={props.lang} onChange={props.changeLang} />
       </header>
       <main class="landing-main">
         <section class="landing-copy">
