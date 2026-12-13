@@ -46,13 +46,13 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page
-    .getByRole("button", { name: /agenda/ })
+    .getByRole("button", { name: /agenda/i })
     .last()
     .click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: "capturas/agenda-390.png" });
   await page
-    .getByRole("button", { name: /pacientes/ })
+    .getByRole("button", { name: /pacientes/i })
     .last()
     .click();
   await page.waitForTimeout(400);

@@ -22,6 +22,13 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
 
   await page.getByRole("button", { name: /Pacientes/ }).click();
   await expect(page.getByText("Carlos Eduardo Melo")).toBeVisible();
+  await page.getByRole("button", { name: "Ações de Carlos Eduardo Melo" }).click();
+  await page.getByRole("menuitem", { name: "Editar" }).click();
+  await expect(page.getByRole("dialog", { name: "Paciente" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await page.getByLabel("Buscar paciente").fill("Paciente Inexistente XYZ");
+  await expect(page.locator(".empty").getByRole("button", { name: "Cadastrar paciente" })).toBeVisible();
+  await page.getByLabel("Buscar paciente").fill("");
   await page.getByRole("button", { name: "Cadastrar paciente" }).click();
   await page.getByLabel("Nome completo").fill("Paciente E2E");
   await page.getByLabel("E-mail para lembrete").fill("e2e@zevra.example.com");
@@ -31,7 +38,7 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   await page.getByRole("button", { name: /Prontuários/ }).click();
   await expect(page.getByText(/dispneia/)).toBeVisible();
   await page.getByRole("button", { name: "Registrar evolução" }).click();
-  await page.getByLabel("Evolução").fill("Evolução registrada no teste de ponta a ponta.");
+  await page.getByLabel("Evolução", { exact: true }).fill("Evolução registrada no teste de ponta a ponta.");
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText(/ponta a ponta/)).toBeVisible();
 
@@ -42,18 +49,38 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   await page.getByRole("button", { name: /Faturamento/ }).click();
   await expect(page.getByText("GUIA-00001")).toBeVisible();
   await expect(page.getByText(/Código do procedimento divergente/)).toBeVisible();
+  const aReceberBadge = page.getByRole("button", { name: /A receber/ });
+  await expect(aReceberBadge).toHaveAttribute("aria-pressed", "false");
+  await aReceberBadge.click();
+  await expect(aReceberBadge).toHaveAttribute("aria-pressed", "true");
+  await aReceberBadge.click();
+  await page.getByRole("button", { name: /Glosado/ }).click();
+  await expect(page.getByRole("heading", { name: "Glosas" })).toBeInViewport();
+  await page
+    .getByRole("button", { name: /Ações da guia/ })
+    .first()
+    .click();
+  await expect(page.getByRole("menuitem", { name: "Glosa" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Receber" }).click();
+  await expect(page.getByRole("dialog", { name: "Registrar recebimento" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar" }).click();
 
   await page.getByRole("button", { name: /Relatório/ }).click();
-  await expect(page.getByText("Atendimentos")).toBeVisible();
+  await expect(page.getByText("Faturado")).toBeVisible();
+  const faltasBadge = page.getByRole("button", { name: /Faltas/ });
+  await expect(faltasBadge).toHaveAttribute("aria-pressed", "false");
+  await faltasBadge.click();
+  await expect(faltasBadge).toHaveAttribute("aria-pressed", "true");
+  await faltasBadge.click();
 
   await page.getByRole("button", { name: /Plano/ }).click();
   await expect(page.getByText("Plano atual")).toBeVisible();
   await page.getByRole("button", { name: "Gerar cobrança" }).click();
-  await expect(page.getByText(/não está configurado/)).toBeVisible();
+  await expect(page.getByRole("status").getByText(/não configurado/)).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page
-    .getByRole("button", { name: /agenda/ })
+    .getByRole("button", { name: /agenda/i })
     .last()
     .click();
   await expect(page.getByRole("heading", { name: "Agenda" })).toBeVisible();
