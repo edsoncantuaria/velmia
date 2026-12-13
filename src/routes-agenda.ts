@@ -128,7 +128,7 @@ export function registerAgenda(app: Hono, ctx: Context) {
       param(c),
       me.clinicId,
     );
-    if (!row) throw new HttpError(404, "Não encontrei essa consulta.");
+    if (!row) throw new HttpError(404, "Consulta não encontrada.");
     if (!row.patientEmail) throw new HttpError(400, "Paciente sem e-mail cadastrado para lembrete.");
     const [day, time] = row.startsAt.split("T");
     await sendMail(

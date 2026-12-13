@@ -52,7 +52,7 @@ export function createContext(deps: AppDeps) {
     c.req.param("id") ?? "";
   const own = (table: string, rowId: string, clinicId: string) => {
     const row = db.get(`SELECT id FROM ${table} WHERE id = ? AND clinic_id = ?`, rowId, clinicId);
-    if (!row) throw new HttpError(404, "Não encontrei esse registro na sua clínica.");
+    if (!row) throw new HttpError(404, "Registro não encontrado nesta clínica.");
   };
   return { deps, db, mailEnv, paymentEnv, sendMail, now, auth, body, param, own };
 }

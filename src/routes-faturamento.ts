@@ -77,7 +77,7 @@ export function registerFaturamento(app: Hono, ctx: Context) {
       input.appointmentId,
       me.clinicId,
     );
-    if (!apt) throw new HttpError(404, "Não encontrei esse atendimento.");
+    if (!apt) throw new HttpError(404, "Atendimento não encontrado.");
     if (db.get("SELECT id FROM bills WHERE appointment_id = ?", input.appointmentId))
       throw new HttpError(409, "Esse atendimento já tem guia gerada.");
     const amount = apt.priceCents ?? apt.basePriceCents ?? 0;
@@ -305,8 +305,8 @@ export function registerFaturamento(app: Hono, ctx: Context) {
       param(c),
       me.clinicId,
     );
-    if (!row) throw new HttpError(404, "Não encontrei essa cobrança.");
-    if (row.provider !== "pix") throw new HttpError(400, "Só confirmo manualmente cobrança Pix.");
+    if (!row) throw new HttpError(404, "Cobrança não encontrada.");
+    if (row.provider !== "pix") throw new HttpError(400, "Confirmação manual só para cobrança Pix.");
     markChargePaid(db, param(c));
     return c.json({ ok: true });
   });
