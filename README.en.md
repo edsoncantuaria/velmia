@@ -1,0 +1,30 @@
+# Zevra
+
+I run my medical and dental clinic: schedule by professional and room with conflict locking and fit-ins, patients and professionals with photos, clinical records with notes and attachments, insurers with procedure price tables, claim forms, denials with appeals, receivables, email reminders and period reports.
+
+![My schedule](capturas/agenda-1440.png)
+
+## Stack
+
+SolidJS + Vite front end, Hono + `node:sqlite` back end, TypeScript, Vitest and Playwright. Node 24.
+
+## Run locally
+
+```bash
+npm ci
+npm run build
+SEED_DEMO=1 npm start   # fictional demo data, labeled as example
+```
+
+Copy `.env.example` to `.env`: SMTP variables enable password recovery and appointment reminders; `PIX_KEY`, Stripe and Mercado Pago variables enable plan billing (1–12 installments, partial payment allowed, signed webhooks at `/api/webhooks/stripe` and `/api/webhooks/mercadopago`). Without a provider configured, billing fails with a clear message.
+
+## Tests
+
+```bash
+npm run check
+npm test
+npm run test:e2e
+npm run screenshots
+```
+
+Production: run `node dist/main.js` behind your HTTPS proxy with `DATABASE_PATH` on persistent storage and back up the SQLite file.

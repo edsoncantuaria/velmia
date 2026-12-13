@@ -1,0 +1,333 @@
+import { createSignal, For, Show } from "solid-js";
+import { api, brl, fmtDay, moneyInput, parseMoney, post, todayLocal } from "./api";
+import type { Charge, Notify, Plan } from "./types";
+import { Avatar, DateField, Info, Picker, StatusDot } from "./ui";
+
+interface ReportData {
+  from: string;
+  to: string;
+  byProfessional: {
+    professionalName: string;
+    professionalPhoto: string;
+    specialty: string;
+    total: number;
+    attended: number;
+    noShows: number;
+    cancelled: number;
+  }[];
+  totals: { total: number; attended: number; noShows: number };
+  billedCents: number;
+  receivedCents: number;
+  glossedCents: number;
+  openCents: number;
+}
+export function Report(props: { notify: Notify }) {
+  const first = todayLocal().slice(0, 8) + "01";
+  const [from, setFrom] = createSignal(first);
+  const [to, setTo] = createSignal(todayLocal());
+  const [report, setReport] = createSignal<ReportData | null>(null);
+  const load = async () => {
+    try {
+      setReport(await api<ReportData>(`/api/report?from=${from()}&to=${to()}`));
+    } catch (e) {
+      props.notify((e as Error).message, true);
+    }
+  };
+  void load();
+  return (
+    <section>
+      <div class="toolbar">
+        <DateField label="De" value={from()} onChange={setFrom} />
+        <DateField label="Até" value={to()} onChange={setTo} />
+        <button type="button" class="btn primary" onClick={load}>
+          Eu vejo o período
+        </button>
+      </div>
+      <Show when={report()}>
+        <div class="summary-strip">
+          <div>
+            <span>Atendimentos</span>
+            <strong>{report()!.totals.total}</strong>
+          </div>
+          <div>
+            <span>Atendidos</span>
+            <strong>{report()!.totals.attended}</strong>
+          </div>
+          <div>
+            <span>Faltas</span>
+            <strong>{report()!.totals.noShows}</strong>
+          </div>
+          <div>
+            <span>Faturado</span>
+            <strong>{brl(report()!.billedCents)}</strong>
+          </div>
+          <div>
+            <span>Recebido</span>
+            <strong>{brl(report()!.receivedCents)}</strong>
+          </div>
+          <div>
+            <span>A receber</span>
+            <strong>{brl(report()!.openCents)}</strong>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Profissional</th>
+                <th class="right">Total</th>
+                <th class="right">Atendidos</th>
+                <th class="right">Faltas</th>
+                <th class="right">Cancelados</th>
+                <th class="right">Falta %</th>
+              </tr>
+            </thead>
+            <tbody>
+              <For each={report()!.byProfessional}>
+                {(row) => (
+                  <tr>
+                    <td>
+                      <span class="person">
+                        <Avatar photo={row.professionalPhoto} name={row.professionalName} />
+                        <span>
+                          {row.professionalName}
+                          <small>{row.specialty}</small>
+                        </span>
+                      </span>
+                    </td>
+                    <td class="right num">{row.total}</td>
+                    <td class="right num">{row.attended}</td>
+                    <td class="right num">{row.noShows}</td>
+                    <td class="right num">{row.cancelled}</td>
+                    <td class="right num">
+                      {row.total ? ((row.noShows / row.total) * 100).toFixed(1).replace(".", ",") : "0,0"}%
+                    </td>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+        </div>
+      </Show>
+    </section>
+  );
+}
+
+interface BillingData {
+  plan: string;
+  plans: Plan[];
+  usage: { professionals: number; patients: number };
+  charges: Charge[];
+  providers: { pix: boolean; stripe: boolean; mercadopago: boolean };
+}
+export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> }) {
+  const [data, setData] = createSignal<BillingData | null>(null);
+  const [form, setForm] = createSignal({
+    plan: "clinica",
+    provider: "pix",
+    amount: "",
+    installments: "1",
+  });
+  const load = async () => {
+    try {
+      const next = await api<BillingData>("/api/billing");
+      setData(next);
+      const plan = next.plans.find((p) => p.key === form().plan) ?? next.plans[1];
+      setForm({ ...form(), amount: moneyInput(plan.priceCents) });
+    } catch (e) {
+      props.notify((e as Error).message, true);
+    }
+  };
+  void load();
+  const checkout = async () => {
+    try {
+      const result = await post<{ charge: Charge }>("/api/billing/checkout", {
+        plan: form().plan,
+        provider: form().provider,
+        amountCents: parseMoney(form().amount),
+        installments: Number(form().installments),
+      });
+      if (result.charge.checkoutUrl) window.open(result.charge.checkoutUrl, "_blank");
+      props.notify(
+        result.charge.pixCode
+          ? "Cobrança Pix gerada. Pago e confirmo aqui embaixo."
+          : "Cobrança criada no provedor.",
+      );
+      await load();
+    } catch (e) {
+      props.notify((e as Error).message, true);
+    }
+  };
+  const confirmPix = async (chargeId: string) => {
+    try {
+      await post(`/api/billing/charges/${chargeId}/confirm-pix`, {});
+      props.notify("Plano atualizado.");
+      await load();
+      await props.reloadMe();
+    } catch (e) {
+      props.notify((e as Error).message, true);
+    }
+  };
+  return (
+    <section>
+      <Show when={data()}>
+        <div class="summary-strip">
+          <div>
+            <span>Meu plano atual</span>
+            <strong>{data()!.plans.find((p) => p.key === data()!.plan)?.name}</strong>
+          </div>
+          <div>
+            <span>Profissionais ativos</span>
+            <strong>{data()!.usage.professionals}</strong>
+          </div>
+          <div>
+            <span>Pacientes</span>
+            <strong>{data()!.usage.patients}</strong>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Plano</th>
+                <th class="right">Por mês</th>
+                <th class="right">Profissionais</th>
+                <th class="right">Pacientes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <For each={data()!.plans}>
+                {(plan) => (
+                  <tr class={plan.key === data()!.plan ? "current-row" : ""}>
+                    <td>
+                      {plan.name}
+                      {plan.key === data()!.plan ? " · atual" : ""}
+                    </td>
+                    <td class="right num">{brl(plan.priceCents)}</td>
+                    <td class="right num">{plan.maxProfessionals}</td>
+                    <td class="right num">{plan.maxPatients}</td>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+        </div>
+        <h2 class="section-title">
+          Eu pago meu plano
+          <Info text="Posso pagar uma parte agora e o resto depois, em 1 a 12 vezes. Sem provedor configurado, eu aviso o que falta em vez de fingir a cobrança." />
+        </h2>
+        <div class="toolbar">
+          <Picker
+            label="Plano que eu quero"
+            value={form().plan}
+            onChange={(v) => {
+              const plan = data()!.plans.find((p) => p.key === v);
+              setForm({
+                ...form(),
+                plan: v,
+                amount: plan ? moneyInput(plan.priceCents) : form().amount,
+              });
+            }}
+            options={data()!.plans.map((p) => ({
+              value: p.key,
+              label: `${p.name} · ${brl(p.priceCents)}`,
+            }))}
+          />
+          <Picker
+            label="Como eu pago"
+            value={form().provider}
+            onChange={(v) => setForm({ ...form(), provider: v })}
+            options={[
+              {
+                value: "pix",
+                label: `Pix${data()!.providers.pix ? "" : " (não configurado)"}`,
+              },
+              {
+                value: "mercadopago",
+                label: `Mercado Pago${data()!.providers.mercadopago ? "" : " (não configurado)"}`,
+              },
+              {
+                value: "stripe",
+                label: `Stripe${data()!.providers.stripe ? "" : " (não configurado)"}`,
+              },
+            ]}
+          />
+          <label class="field">
+            <span>Quanto eu pago agora (R$)</span>
+            <input
+              inputMode="decimal"
+              value={form().amount}
+              onInput={(e) => setForm({ ...form(), amount: e.currentTarget.value })}
+            />
+          </label>
+          <Picker
+            label="Parcelas"
+            value={form().installments}
+            onChange={(v) => setForm({ ...form(), installments: v })}
+            options={Array.from({ length: 12 }, (_, i) => ({
+              value: String(i + 1),
+              label: `${i + 1}x`,
+            }))}
+          />
+          <button type="button" class="btn primary" onClick={checkout}>
+            Eu gero a cobrança
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Provedor</th>
+                <th class="right">Valor</th>
+                <th>Parcelas</th>
+                <th>Situação</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              <For each={data()!.charges}>
+                {(charge) => (
+                  <tr>
+                    <td class="num">{fmtDay(charge.createdAt)}</td>
+                    <td>{charge.provider}</td>
+                    <td class="right num">{brl(charge.amountCents)}</td>
+                    <td class="num">{charge.installments}x</td>
+                    <td>
+                      <StatusDot
+                        status={charge.status === "paid" ? "confirmado" : "agendado"}
+                        label={charge.status === "paid" ? "Paga" : "Aguardando"}
+                      />
+                    </td>
+                    <td class="row-actions">
+                      <Show when={charge.pixCode && charge.status !== "paid"}>
+                        <button
+                          type="button"
+                          class="link"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(charge.pixCode);
+                            props.notify("Código Pix copiado.");
+                          }}
+                        >
+                          Copio o Pix
+                        </button>
+                        <button type="button" class="link" onClick={() => confirmPix(charge.id)}>
+                          Já paguei
+                        </button>
+                      </Show>
+                      <Show when={charge.checkoutUrl && charge.status !== "paid"}>
+                        <a class="link" href={charge.checkoutUrl} target="_blank" rel="noreferrer">
+                          Abrir checkout
+                        </a>
+                      </Show>
+                    </td>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+        </div>
+      </Show>
+    </section>
+  );
+}

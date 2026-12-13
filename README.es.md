@@ -1,0 +1,28 @@
+# Zevra
+
+Administro mi clínica médica y odontológica: agenda por profesional y sala con bloqueo de conflictos y encajes, pacientes y profesionales con foto, historia clínica con evolución y adjuntos, convenios con tabla de procedimientos, guías, glosas con recurso, cuentas por cobrar, recordatorio por correo e informe por período.
+
+![Mi agenda](capturas/agenda-1440.png)
+
+## Stack
+
+SolidJS + Vite en el front, Hono + `node:sqlite` en el back, TypeScript, Vitest y Playwright. Node 24.
+
+## Ejecutar local
+
+```bash
+npm ci
+npm run build
+SEED_DEMO=1 npm start   # datos ficticios de demostración, identificados como ejemplo
+```
+
+Copie `.env.example` a `.env`: las variables SMTP habilitan la recuperación de contraseña y los recordatorios; Pix, Stripe y Mercado Pago habilitan el cobro del plan (1 a 12 cuotas, pago parcial, webhooks firmados). Sin proveedor configurado, el cobro falla con un mensaje claro.
+
+## Pruebas
+
+```bash
+npm run check
+npm test
+npm run test:e2e
+npm run screenshots
+```
