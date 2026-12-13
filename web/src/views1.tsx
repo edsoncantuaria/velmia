@@ -29,6 +29,9 @@ export function Agenda(props: {
 }) {
   const [editing, setEditing] = createSignal<Partial<Appointment> | null>(null);
   const [form, setForm] = createSignal<Record<string, string>>({});
+  const [query, setQuery] = createSignal("");
+  const [profFilter, setProfFilter] = createSignal("all");
+  const [menuOpen, setMenuOpen] = createSignal(false);
   const open = (apt?: Appointment) => {
     setForm({
       patientId: apt?.patientId ?? props.data.patients[0]?.id ?? "",
@@ -64,7 +67,10 @@ export function Agenda(props: {
       if (current?.id) await put(`/api/appointments/${current.id}`, payload);
       else await post("/api/appointments", payload);
       setEditing(null);
-      props.notify("Consulta salva na minha agenda.");
+      props.notify("Consulta salva na minha agenda.", false, {
+        label: "Agendar outra consulta",
+        run: () => open(),
+      });
       await props.reload();
     } catch (e) {
       props.notify((e as Error).message, true);
@@ -80,9 +86,24 @@ export function Agenda(props: {
     }
   };
   const set = (key: string) => (value: string) => setForm({ ...form(), [key]: value });
-  const hours = ["07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18"];
+  const activeProfs = () => props.data.professionals.filter((p) => p.active);
+  const visibleProfs = () => activeProfs().filter((p) => profFilter() === "all" || p.id === profFilter());
+  const filtered = () =>
+    props.data.appointments
+      .filter(
+        (a) =>
+          (profFilter() === "all" || a.professionalId === profFilter()) &&
+          a.patientName.toLowerCase().includes(query().trim().toLowerCase()),
+      )
+      .slice()
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const hours = () => [...new Set(filtered().map((a) => a.startsAt.slice(11, 13)))].sort();
   const atHour = (profId: string, hour: string) =>
-    props.data.appointments.filter((a) => a.professionalId === profId && a.startsAt.slice(11, 13) === hour);
+    filtered().filter((a) => a.professionalId === profId && a.startsAt.slice(11, 13) === hour);
+  const isToday = () => props.day === todayLocal();
+  const nowHour = () => String(new Date().getHours()).padStart(2, "0");
+  const nowLabel = () =>
+    `agora ${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`;
   return (
     <section>
       <div class="toolbar">
@@ -96,6 +117,39 @@ export function Agenda(props: {
           Eu agendo uma consulta
         </button>
       </div>
+      <div class="clean-toolbar">
+        <input
+          type="search"
+          class="search"
+          placeholder="Buscar paciente"
+          aria-label="Buscar paciente"
+          value={query()}
+          onInput={(e) => setQuery(e.currentTarget.value)}
+        />
+        <button
+          type="button"
+          class={`chip-filter${profFilter() === "all" ? " active" : ""}`}
+          aria-pressed={profFilter() === "all"}
+          onClick={() => setProfFilter("all")}
+        >
+          Todos · {props.data.appointments.length}
+        </button>
+        <For each={activeProfs()}>
+          {(prof) => (
+            <button
+              type="button"
+              class={`chip-filter${profFilter() === prof.id ? " active" : ""}`}
+              aria-pressed={profFilter() === prof.id}
+              onClick={() => setProfFilter(prof.id)}
+            >
+              {prof.name}
+            </button>
+          )}
+        </For>
+        <Show when={isToday()}>
+          <span class="now-chip">{nowLabel()}</span>
+        </Show>
+      </div>
       <Show
         when={props.data.professionals.length}
         fallback={
@@ -107,7 +161,7 @@ export function Agenda(props: {
             <thead>
               <tr>
                 <th class="hour-col">Hora</th>
-                <For each={props.data.professionals.filter((p) => p.active)}>
+                <For each={visibleProfs()}>
                   {(prof) => (
                     <th>
                       <span class="person">
@@ -123,11 +177,16 @@ export function Agenda(props: {
               </tr>
             </thead>
             <tbody>
-              <For each={hours}>
+              <For each={hours()}>
                 {(hour) => (
                   <tr>
-                    <td class="hour-col">{hour}:00</td>
-                    <For each={props.data.professionals.filter((p) => p.active)}>
+                    <td class={`hour-col${isToday() && hour === nowHour() ? " now" : ""}`}>
+                      {hour}:00
+                      <Show when={isToday() && hour === nowHour()}>
+                        <small class="now-label">agora</small>
+                      </Show>
+                    </td>
+                    <For each={visibleProfs()}>
                       {(prof) => (
                         <td>
                           <For each={atHour(prof.id, hour)}>
@@ -140,10 +199,6 @@ export function Agenda(props: {
                                   <Avatar photo={apt.patientPhoto} name={apt.patientName} />
                                   {apt.patientName}
                                 </span>
-                                <small>
-                                  {apt.procedureName || "Consulta"} · {apt.roomName} · {apt.insuranceName}
-                                  {apt.fitIn ? " · encaixe" : ""}
-                                </small>
                                 <StatusDot status={apt.status} label={statusLabel[apt.status]} />
                               </button>
                             )}
@@ -156,6 +211,30 @@ export function Agenda(props: {
               </For>
             </tbody>
           </table>
+        </div>
+        <Show when={filtered().length === 0}>
+          <div class="empty">
+            <p>Nenhuma consulta neste dia.</p>
+            <button type="button" class="btn primary" onClick={() => open()}>
+              Eu agendo uma consulta
+            </button>
+          </div>
+        </Show>
+        <div class="agenda-list">
+          <For each={filtered()}>
+            {(apt) => (
+              <button type="button" class="apt" onClick={() => open(apt)}>
+                <strong>
+                  {apt.startsAt.slice(11)}–{apt.endsAt.slice(11)}
+                </strong>
+                <span class="person">
+                  <Avatar photo={apt.patientPhoto} name={apt.patientName} />
+                  {apt.patientName}
+                </span>
+                <StatusDot status={apt.status} label={statusLabel[apt.status]} />
+              </button>
+            )}
+          </For>
         </div>
       </Show>
       <Show when={editing()}>
@@ -243,32 +322,53 @@ export function Agenda(props: {
           </div>
           <div class="modal-actions">
             <Show when={editing()?.id}>
-              <button
-                type="button"
-                class="btn ghost"
-                onClick={() =>
-                  act(`/api/appointments/${editing()!.id}/remind`, "Lembrete enviado ao paciente.")
-                }
-              >
-                Eu envio o lembrete por e-mail
-              </button>
-              <button
-                type="button"
-                class="btn ghost"
-                onClick={async () => {
-                  try {
-                    await post("/api/bills/from-appointment", {
-                      appointmentId: editing()!.id,
-                    });
-                    props.notify("Guia gerada no meu faturamento.");
-                    await props.reload();
-                  } catch (err) {
-                    props.notify((err as Error).message, true);
-                  }
-                }}
-              >
-                Eu gero a guia
-              </button>
+              <span class="menu-wrap">
+                <button
+                  type="button"
+                  class="btn ghost"
+                  aria-haspopup="menu"
+                  aria-expanded={menuOpen()}
+                  aria-label="Ações da consulta"
+                  onClick={() => setMenuOpen(!menuOpen())}
+                >
+                  …
+                </button>
+                <Show when={menuOpen()}>
+                  <span class="menu-pop" role="menu">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        void act(
+                          `/api/appointments/${editing()!.id}/remind`,
+                          "Lembrete enviado ao paciente.",
+                        );
+                      }}
+                    >
+                      Eu envio o lembrete por e-mail
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={async () => {
+                        setMenuOpen(false);
+                        try {
+                          await post("/api/bills/from-appointment", {
+                            appointmentId: editing()!.id,
+                          });
+                          props.notify("Guia gerada no meu faturamento.");
+                          await props.reload();
+                        } catch (err) {
+                          props.notify((err as Error).message, true);
+                        }
+                      }}
+                    >
+                      Eu gero a guia
+                    </button>
+                  </span>
+                </Show>
+              </span>
             </Show>
             <span class="spacer" />
             <button type="button" class="btn ghost" onClick={() => setEditing(null)}>

@@ -47,11 +47,16 @@ export default function App() {
   const [lang, setLang] = createSignal<Lang>((localStorage.getItem("zevra-lang") as Lang) || "pt");
   const [data, setData] = createSignal<Data>(emptyData);
   const [day, setDay] = createSignal(todayLocal());
-  const [toast, setToast] = createSignal<{ message: string; error: boolean } | null>(null);
+  const [toast, setToast] = createSignal<{
+    message: string;
+    error: boolean;
+    actionLabel?: string;
+    action?: () => void;
+  } | null>(null);
   const [moreOpen, setMoreOpen] = createSignal(false);
-  const notify = (message: string, error = false) => {
-    setToast({ message, error });
-    setTimeout(() => setToast(null), 4500);
+  const notify = (message: string, error = false, action?: { label: string; run: () => void }) => {
+    setToast({ message, error, actionLabel: action?.label, action: action?.run });
+    setTimeout(() => setToast(null), 6000);
   };
   const reload = async () => {
     const [patients, professionals, rooms, insurances, appointments, records, bills] = await Promise.all([
@@ -115,7 +120,19 @@ export default function App() {
     <div>
       <Show when={toast()}>
         <div class={`toast${toast()!.error ? " error" : ""}`} role="status">
-          {toast()!.message}
+          <span>{toast()!.message}</span>
+          <Show when={toast()!.action}>
+            <button
+              type="button"
+              class="toast-action"
+              onClick={() => {
+                toast()!.action?.();
+                setToast(null);
+              }}
+            >
+              {toast()!.actionLabel}
+            </button>
+          </Show>
         </div>
       </Show>
       <Show when={!loading()} fallback={<p class="loading">Carregando…</p>}>
