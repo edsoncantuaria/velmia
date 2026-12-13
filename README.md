@@ -8,7 +8,7 @@ Eu administro a minha clínica médica e odontológica: agenda por profissional 
 
 ## O que eu faço aqui
 
-- **Minha agenda** — grade do dia por profissional, status agendado/confirmado/atendido/faltou/cancelado, encaixe marcado e trava de conflito de profissional ou sala.
+- **Minha agenda** — grade do dia por profissional só com horas ocupadas, busca e chips por profissional, lista cronológica no celular, marcador de agora, detalhe no modal, status agendado/confirmado/atendido/faltou/cancelado, encaixe marcado e trava de conflito de profissional ou sala.
 - **Meus pacientes / Minha equipe e salas** — cadastro com foto (upload, prévia, troca e remoção), especialidade e registro do profissional.
 - **Meus prontuários** — evolução, procedimentos feitos e anexo em PDF ou imagem.
 - **Meus convênios** — convênio com registro ANS e prazo, procedimentos com código e tabela de preços por convênio.

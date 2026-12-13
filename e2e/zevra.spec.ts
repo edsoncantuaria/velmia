@@ -13,6 +13,8 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   await page.getByRole("button", { name: "Eu entro", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Minha agenda" })).toBeVisible();
   await expect(page.getByText("Ana Beatriz Costa").first()).toBeVisible();
+  await expect(page.getByLabel("Buscar paciente")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Todos ·/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Eu agendo uma consulta" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

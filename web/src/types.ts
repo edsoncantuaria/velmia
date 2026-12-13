@@ -136,4 +136,8 @@ export interface Data {
   bills: Bill[];
   glosas: Glosa[];
 }
-export type Notify = (message: string, isError?: boolean) => void;
+export type Notify = (
+  message: string,
+  isError?: boolean,
+  action?: { label: string; run: () => void },
+) => void;
