@@ -1,5 +1,45 @@
-import { createEffect, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, on, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { createMorph, type Morph } from "morphicons/dom";
 import { fmtDay } from "./api";
+
+/** Chevron de estado (fechado/aberto) com morph de mola; respeita o reduced-motion do sistema. */
+export function StateChevron(props: { open: boolean; class?: string }) {
+  let path: SVGPathElement | undefined;
+  let morph: Morph | undefined;
+  onMount(() => {
+    if (path) {
+      morph = createMorph(path, props.open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6", {
+        reducedMotion: "user",
+        strokeWidth: 2,
+      });
+    }
+  });
+  createEffect(
+    on(
+      () => props.open,
+      (open) => morph?.morphTo(open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"),
+      { defer: true },
+    ),
+  );
+  onCleanup(() => morph?.destroy());
+  return (
+    <svg
+      class={props.class}
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      style="display:block;flex:none"
+      aria-hidden="true"
+    >
+      <path ref={path} d="M6 9l6 6 6-6" />
+    </svg>
+  );
+}
 
 export function Logo() {
   return (
@@ -66,7 +106,7 @@ export function Picker(props: {
           onClick={() => setOpen(!open())}
         >
           <span>{current()}</span>
-          <span aria-hidden="true">▾</span>
+          <StateChevron open={open()} />
         </button>
         <Show when={open()}>
           <span class="picker-menu" role="listbox">
@@ -133,7 +173,7 @@ export function DateField(props: { label: string; value: string; onChange: (v: s
           }}
         >
           <span>{props.value ? fmtDay(props.value) : "Escolha o dia"}</span>
-          <span aria-hidden="true">▾</span>
+          <StateChevron open={open()} />
         </button>
         <Show when={open()}>
           <span class="calendar" role="dialog" aria-label={props.label}>
