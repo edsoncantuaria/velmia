@@ -25,10 +25,20 @@ const wait = async () => {
 try {
   await wait();
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForTimeout(600);
   await page.screenshot({ path: "capturas/landing-1440.png" });
+  await page.locator("#prova").scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: /Encaixar 09:20/ }).click();
+  await page.locator("#prova").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "capturas/landing-prova-1440.png" });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: "capturas/landing-390.png" });
@@ -36,7 +46,7 @@ try {
   await page.getByLabel("E-mail").fill("capturas@velmia.example.com");
   await page.getByLabel("Senha").fill("velmia-exemplo-2026");
   await page.getByRole("button", { name: "Entrar na clínica", exact: true }).click();
-  await page.getByRole("heading", { name: "Agenda" }).waitFor();
+  await page.getByRole("heading", { name: "Agenda", exact: true }).waitFor();
   await page.waitForTimeout(400);
   await page.screenshot({ path: "capturas/agenda-1440.png" });
   for (const [nav, file] of [

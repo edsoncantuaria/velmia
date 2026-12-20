@@ -1,0 +1,311 @@
+import { createEffect, createSignal, For, Show } from "solid-js";
+import CalendarPlus from "lucide-solid/icons/calendar-plus";
+import ChevronLeft from "lucide-solid/icons/chevron-left";
+import ChevronRight from "lucide-solid/icons/chevron-right";
+import { post, put, todayLocal } from "./api";
+import type { Appointment, Data, Notify } from "./types";
+import { Info } from "./ui";
+import { DayGrid, DayList, type GridColumn, type SlotClick } from "./agenda-grid";
+import { AppointmentForm, defaultEnd } from "./agenda-form";
+import { dayRange, toMinutes } from "./agenda-layout";
+import { APPOINTMENT_STATES, StatusIcon, statusLabel } from "./status";
+
+const isoOf = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Os sete dias (segunda a domingo) da semana que contém `day`. */
+const weekOf = (day: string) => {
+  const base = new Date(`${day}T12:00:00`);
+  const monday = new Date(base);
+  monday.setDate(base.getDate() - ((base.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return { iso: isoOf(d), date: d };
+  });
+};
+const shiftDays = (day: string, delta: number) => {
+  const d = new Date(`${day}T12:00:00`);
+  d.setDate(d.getDate() + delta);
+  return isoOf(d);
+};
+
+export function Agenda(props: {
+  data: Data;
+  day: string;
+  setDay: (d: string) => void;
+  reload: () => Promise<void>;
+  notify: Notify;
+  onOpenAppointment?: () => void;
+  openSignal?: number;
+}) {
+  const [editing, setEditing] = createSignal<Partial<Appointment> | null>(null);
+  const [form, setForm] = createSignal<Record<string, string>>({});
+  const [query, setQuery] = createSignal("");
+  const [profFilter, setProfFilter] = createSignal("all");
+  const [groupBy, setGroupBy] = createSignal<"professional" | "room">("professional");
+  const [menuOpen, setMenuOpen] = createSignal(false);
+
+  const open = (apt?: Appointment, prefill: Record<string, string> = {}) => {
+    const start = prefill.start ?? (apt ? apt.startsAt.slice(11) : "08:00");
+    setForm({
+      patientId: apt?.patientId ?? props.data.patients[0]?.id ?? "",
+      professionalId: prefill.professionalId ?? apt?.professionalId ?? props.data.professionals[0]?.id ?? "",
+      roomId: prefill.roomId ?? apt?.roomId ?? props.data.rooms[0]?.id ?? "",
+      procedureId: apt?.procedureId ?? props.data.procedures[0]?.id ?? "",
+      insuranceId: apt?.insuranceId ?? "",
+      day: apt ? apt.startsAt.slice(0, 10) : props.day,
+      start,
+      end: apt ? apt.endsAt.slice(11) : defaultEnd(start),
+      status: apt?.status ?? "agendado",
+      fitIn: apt?.fitIn ? "sim" : "nao",
+      notes: apt?.notes ?? "",
+    });
+    setEditing(apt ?? {});
+    if (apt) props.onOpenAppointment?.();
+  };
+  const openSlot = (slot: SlotClick) =>
+    open(undefined, {
+      start: slot.start,
+      [groupBy() === "professional" ? "professionalId" : "roomId"]: slot.column.id,
+    });
+  const save = async () => {
+    const f = form();
+    const payload = {
+      patientId: f.patientId,
+      professionalId: f.professionalId,
+      roomId: f.roomId,
+      procedureId: f.procedureId,
+      insuranceId: f.insuranceId,
+      startsAt: `${f.day}T${f.start}`,
+      endsAt: `${f.day}T${f.end}`,
+      status: f.status,
+      fitIn: f.fitIn === "sim",
+      notes: f.notes,
+    };
+    try {
+      const current = editing();
+      if (current?.id) await put(`/api/appointments/${current.id}`, payload);
+      else await post("/api/appointments", payload);
+      setEditing(null);
+      props.notify("Consulta salva na agenda.", false, {
+        label: "Agendar outra consulta",
+        run: () => open(),
+      });
+      await props.reload();
+    } catch (e) {
+      props.notify((e as Error).message, true);
+    }
+  };
+  const remind = async () => {
+    try {
+      await post(`/api/appointments/${editing()!.id}/remind`, {});
+      props.notify("Lembrete enviado ao paciente.");
+      await props.reload();
+    } catch (e) {
+      props.notify((e as Error).message, true);
+    }
+  };
+  let seenOpenSignal = props.openSignal ?? 0;
+  createEffect(() => {
+    const signal = props.openSignal ?? 0;
+    if (signal > seenOpenSignal) open();
+    seenOpenSignal = signal;
+  });
+  const set = (key: string) => (value: string) => setForm({ ...form(), [key]: value });
+
+  const activeProfs = () => props.data.professionals.filter((p) => p.active);
+  const filtered = () =>
+    props.data.appointments
+      .filter(
+        (a) =>
+          (profFilter() === "all" || a.professionalId === profFilter()) &&
+          a.patientName.toLowerCase().includes(query().trim().toLowerCase()),
+      )
+      .slice()
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const columns = (): GridColumn[] =>
+    groupBy() === "professional"
+      ? activeProfs()
+          .filter((p) => profFilter() === "all" || p.id === profFilter())
+          .map((p) => ({
+            id: p.id,
+            title: p.name,
+            subtitle: p.specialty,
+            photo: p.photo,
+            match: (a) => a.professionalId === p.id,
+          }))
+      : props.data.rooms.map((r) => ({
+          id: r.id,
+          title: r.name,
+          subtitle: r.kind,
+          match: (a) => a.roomId === r.id,
+        }));
+  const range = () =>
+    dayRange(
+      filtered().map((a) => ({
+        id: a.id,
+        start: toMinutes(a.startsAt.slice(11)),
+        end: toMinutes(a.endsAt.slice(11)),
+      })),
+    );
+  const countOf = (status: string) => filtered().filter((a) => a.status === status).length;
+  const fitIns = () => filtered().filter((a) => a.fitIn).length;
+  const monthLabel = () => {
+    const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" })
+      .format(new Date(`${props.day}T12:00:00`))
+      .replace(" de ", " ");
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  };
+  const weekday = (d: Date) =>
+    new Intl.DateTimeFormat("pt-BR", { weekday: "short" }).format(d).replace(".", "");
+
+  return (
+    <section class="agenda-page">
+      <div class="agenda-top">
+        <div class="week" role="group" aria-label={monthLabel()}>
+          <button
+            type="button"
+            class="week-step"
+            aria-label="Semana anterior"
+            onClick={() => props.setDay(shiftDays(props.day, -7))}
+          >
+            <ChevronLeft size={16} aria-hidden="true" />
+          </button>
+          <For each={weekOf(props.day)}>
+            {(d) => (
+              <button
+                type="button"
+                class={`week-day${d.iso === props.day ? " selected" : ""}${d.iso === todayLocal() ? " today" : ""}`}
+                aria-pressed={d.iso === props.day}
+                aria-label={d.iso}
+                onClick={() => props.setDay(d.iso)}
+              >
+                <small>{weekday(d.date)}</small>
+                <span class="num">{d.date.getDate()}</span>
+              </button>
+            )}
+          </For>
+          <button
+            type="button"
+            class="week-step"
+            aria-label="Próxima semana"
+            onClick={() => props.setDay(shiftDays(props.day, 7))}
+          >
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+          <span class="week-month">{monthLabel()}</span>
+        </div>
+        <div class="agenda-actions">
+          <button type="button" class="btn ghost" onClick={() => props.setDay(todayLocal())}>
+            Hoje
+          </button>
+          <button type="button" class="btn primary agenda-cta" onClick={() => open()}>
+            <CalendarPlus size={16} aria-hidden="true" />
+            Agendar consulta
+          </button>
+        </div>
+      </div>
+      <div class="clean-toolbar">
+        <input
+          type="search"
+          class="search"
+          placeholder="Buscar paciente"
+          aria-label="Buscar paciente"
+          value={query()}
+          onInput={(e) => setQuery(e.currentTarget.value)}
+        />
+        <div class="segmented" role="group" aria-label="Agrupar por">
+          <button
+            type="button"
+            aria-pressed={groupBy() === "professional"}
+            onClick={() => setGroupBy("professional")}
+          >
+            Profissionais
+          </button>
+          <button type="button" aria-pressed={groupBy() === "room"} onClick={() => setGroupBy("room")}>
+            Salas
+          </button>
+        </div>
+        <button
+          type="button"
+          class={`chip-filter${profFilter() === "all" ? " active" : ""}`}
+          aria-pressed={profFilter() === "all"}
+          onClick={() => setProfFilter("all")}
+        >
+          Todos · {props.data.appointments.length}
+        </button>
+        <For each={activeProfs()}>
+          {(prof) => (
+            <button
+              type="button"
+              class={`chip-filter${profFilter() === prof.id ? " active" : ""}`}
+              aria-pressed={profFilter() === prof.id}
+              onClick={() => setProfFilter(prof.id)}
+            >
+              {prof.name}
+            </button>
+          )}
+        </For>
+        <Info text="Conflito de horário do mesmo profissional ou da mesma sala é travado. Encaixe é a exceção marcada de propósito." />
+      </div>
+      <Show
+        when={props.data.professionals.length}
+        fallback={<p class="empty">Cadastre um profissional em Equipe e salas para montar a agenda.</p>}
+      >
+        <ul class="legend" aria-label="Estados do dia">
+          <For each={APPOINTMENT_STATES}>
+            {(status) => (
+              <li class={`state-${status}${countOf(status) === 0 ? " zero" : ""}`}>
+                <StatusIcon status={status} />
+                <span>{statusLabel[status]}</span>
+                <strong class="num">{countOf(status)}</strong>
+              </li>
+            )}
+          </For>
+          <li class={`state-fitin${fitIns() === 0 ? " zero" : ""}`}>
+            <span class="legend-fitin" aria-hidden="true" />
+            <span>Encaixe</span>
+            <strong class="num">{fitIns()}</strong>
+          </li>
+        </ul>
+        <Show when={filtered().length === 0}>
+          <div class="empty empty-day">
+            <p>Nenhuma consulta neste dia.</p>
+            <button type="button" class="btn primary" onClick={() => open()}>
+              Agendar consulta
+            </button>
+          </div>
+        </Show>
+        <div class="agenda-desktop">
+          <DayGrid
+            columns={columns()}
+            appointments={filtered()}
+            from={range().from}
+            to={range().to}
+            isToday={props.day === todayLocal()}
+            onOpen={(apt) => open(apt)}
+            onSlot={openSlot}
+          />
+        </div>
+        <div class="agenda-list">
+          <DayList appointments={filtered()} onOpen={(apt) => open(apt)} />
+        </div>
+      </Show>
+      <Show when={editing()}>
+        <AppointmentForm
+          data={props.data}
+          form={form()}
+          set={set}
+          appointmentId={editing()?.id}
+          menuOpen={menuOpen()}
+          setMenuOpen={setMenuOpen}
+          notify={props.notify}
+          reload={props.reload}
+          onRemind={remind}
+          onClose={() => setEditing(null)}
+          onSave={save}
+        />
+      </Show>
+    </section>
+  );
+}

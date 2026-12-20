@@ -4,6 +4,8 @@ Clínica médica e odontológica: agenda por profissional e sala com trava de co
 
 ![Landing](capturas/landing-1440.png)
 
+![Prova interativa de encaixe](capturas/landing-prova-1440.png)
+
 ![Agenda](capturas/agenda-1440.png)
 
 ![Relatório](capturas/relatorio-1440.png)
@@ -12,15 +14,19 @@ Clínica médica e odontológica: agenda por profissional e sala com trava de co
 |---|---|
 | ![Agenda 390](capturas/agenda-390.png) | ![Landing 390](capturas/landing-390.png) |
 
+## Identidade
+
+Editorial clínica serena: Fraunces (serifa, só em títulos grandes, com uma palavra em itálico) e Outfit na interface, verde-sálvia profundo como cor de ação e de campo (rail do app e faixa de acesso da landing) sobre branco quente. A landing desenha o dia na rolagem: um fio que se preenche, consultas que entram em sequência, números que contam e uma prova interativa de encaixe com conflito travado de verdade. Ícones lucide; `prefers-reduced-motion` respeitado.
+
 ## Funcionalidades
 
-- **Agenda** — grade do dia por profissional só com horas ocupadas, busca e chips por profissional, lista cronológica no celular, marcador de agora, detalhe no modal, status agendado/confirmado/atendido/faltou/cancelado, encaixe marcado e trava de conflito de profissional ou sala.
+- **Agenda** — grade do dia posicionada pelo horário, uma coluna por profissional (ou por sala), faixa da semana, busca e filtro por profissional, legenda de estados com ícone, marcador de agora, clique no vão livre para agendar, detalhe no modal, encaixe marcado e trava de conflito de profissional ou sala; lista cronológica no celular.
 - **Pacientes / Equipe e salas** — cadastro com foto (upload, prévia, troca e remoção), especialidade e registro do profissional.
 - **Prontuários** — evolução, procedimentos feitos e anexo em PDF ou imagem.
 - **Convênios** — convênio com registro ANS e prazo, procedimentos com código e tabela de preços por convênio.
 - **Faturamento** — guia gerada do atendimento pelo preço da tabela, recebimento parcial, glosa com motivo, recurso e decisão, contas a receber.
 - **Relatório** — comparecimento por profissional com média do período e fração, consultas realizadas, recebido, faltas e faturamento.
-- **Navegação** — sidebar branca agrupada com busca de paciente, ação principal de agendamento, contadores de fila e widget de agenda do dia com mini-calendário; barra inferior no celular.
+- **Navegação** — rail estreito em verde-sálvia com ícones e rótulo curto, contadores de fila e menu da conta (idioma e sair); barra inferior no celular.
 - **Plano** — limites por plano e cobrança Pix, Mercado Pago ou Stripe de 1 a 12 vezes, com pagamento parcial. Sem provedor configurado, o sistema avisa o que falta.
 
 Interface em português, inglês e espanhol. Conta com sessão real e recuperação de senha por e-mail SMTP.

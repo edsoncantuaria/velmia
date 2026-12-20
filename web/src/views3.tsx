@@ -2,7 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import { brl, fmtDay, moneyInput, parseMoney, post, todayLocal } from "./api";
 import type { Bill, Data, Notify } from "./types";
 import { Avatar, DateField, Info, Modal, Picker, RowMenu, StatusDot, type RowMenuItem } from "./ui";
-import { statusLabel } from "./views1";
+import { statusLabel } from "./status";
 
 export function Billing(props: { data: Data; reload: () => Promise<void>; notify: Notify }) {
   const [modal, setModal] = createSignal<{ kind: string; bill?: Bill } | null>(null);

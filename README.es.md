@@ -2,7 +2,13 @@
 
 Clínica médica y odontológica: agenda por profesional y sala con bloqueo de conflictos y encajes, pacientes y profesionales con foto, historia clínica con evolución y adjuntos, convenios con tabla de procedimientos, guías, glosas con recurso, cuentas por cobrar, recordatorio por correo e informe por período.
 
+![Landing](capturas/landing-1440.png)
+
 ![Agenda](capturas/agenda-1440.png)
+
+## Identidad
+
+Editorial clínica serena: Fraunces (serifa, solo en títulos grandes, con una palabra en cursiva) y Outfit en la interfaz, verde salvia profundo como color de acción y de campo (rail de la app y franja de acceso de la landing) sobre blanco cálido. La landing dibuja el día al desplazarse: una línea que se llena, consultas que entran en secuencia, números que cuentan y una prueba interactiva de encaje con conflicto bloqueado de verdad. Iconos lucide; `prefers-reduced-motion` respetado.
 
 ## Stack
 

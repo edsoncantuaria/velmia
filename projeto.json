@@ -3,28 +3,41 @@
   "slug": "velmia",
   "descricao": "Clínica médica e odontológica: agenda sem conflito, prontuário, convênios, guias e glosas",
   "paleta": [
-    "#431407 campo-laranja-queimado-profundo",
-    "#7C2D12 campo-laranja-queimado-quente",
-    "#C2410C acento-e-bloco-ativo",
-    "#FFF7ED texto-claro-sobre-campo",
-    "#F7F8FA fundo-area-logada",
-    "#FFFFFF superficie-grade-e-folha",
-    "#E3E6EA borda",
-    "#1A1D21 texto-primario",
-    "#5F6B7A texto-secundario"
+    "#1F3A30 salvia-profundo-campo",
+    "#2F5443 salvia-acao-primaria",
+    "#3D6B57 salvia-hover-e-linha",
+    "#E8EFE9 salvia-lavada-estado-ativo",
+    "#FBFAF7 branco-quente-fundo",
+    "#FFFFFF superficie",
+    "#E4E6E1 borda",
+    "#1C211E texto-primario",
+    "#5B655F texto-secundario"
   ],
-  "fontes": ["Inter Variable"],
-  "forma": "landing como régua de horas do dia com colunas por profissional e sala sobre campo laranja-queimado profundo, encaixe 09:20 animado no vão livre, folha clara de acesso na faixa inferior da régua e linhas de faturamento ligadas à consulta; raio 6, logo círculo com linha de pulso fina",
-  "navegacao": "coluna de navegação à direita em laranja-queimado profundo com texto claro e bloco ativo #C2410C (evolução do filete de 2px), que vira barra inferior no mesmo campo com Mais no celular",
+  "fontes": ["Fraunces Variable (só títulos grandes, itálico em uma palavra)", "Outfit Variable (interface, peso máximo 600)"],
+  "forma": "linha do dia: fio horizontal que se desenha na rolagem com consultas entrando em sequência; grade clínica por profissional com blocos posicionados pelo horário; raio 12 em painéis, 8 em botões e campos",
+  "navegacao": "rail estreito de 76px em sálvia profundo à esquerda com ícones lucide e rótulo curto, bloco ativo em marfim; barra inferior no mesmo campo no celular; contexto do dia vira faixa de semana dentro da agenda",
+  "movimento": "linha do dia que se desenha com a rolagem, consultas entrando em sequência (stagger), título com BlurText por palavra, números que contam (CountUp), prova interativa de encaixe e conflito; prefers-reduced-motion respeitado",
+  "campo": "branco quente #FBFAF7 como fundo de trabalho e da landing; sálvia profundo como campo da faixa de acesso na landing e do rail no app, com ação primária em sálvia #2F5443",
+  "fingerprint": {
+    "layout": "manchete editorial alinhada à esquerda + linha do dia horizontal + grade interativa + faixa de acesso em campo sálvia",
+    "tipografia": "Fraunces itálico em uma palavra do título + Outfit na interface",
+    "cor": "branco quente + sálvia profundo (sem laranja, sem neutro frio)",
+    "forma": "raio 12/8, blocos de consulta com barra lateral de estado e ícone",
+    "navegacao": "rail 76px sálvia com rótulos, barra inferior no celular",
+    "movimento": "linha que desenha na rolagem, stagger de consultas, BlurText, CountUp"
+  },
+  "contraste_com": {
+    "Vekaro": "navbar branca 52px, Inter, CTA preto: difere em layout, tipografia, cor, forma, navegação, movimento (6/6)",
+    "Habora": "sidebar de contexto branca, Inter, chip cinza: difere em layout, tipografia, cor, navegação, movimento (5/6)",
+    "Velmia anterior": "sidebar Tempo 248px laranja-queimado, Inter: difere em 6/6"
+  },
   "anti_padrao": [
-    "hero 2 colunas com card flutuante à direita",
-    "campo branco dominante com filete colorido",
+    "hero centralizado com gradiente roxo-azul",
     "grade de cards iguais",
-    "sidebar larga à esquerda com grupos",
-    "topbar com abas horizontais",
-    "rail estreito de ícones",
+    "sidebar larga branca com grupos",
+    "chip cinza e CTA preto",
+    "creme/pastel/cartoon",
     "estética veterinária"
   ],
-  "campo": "evolução do neutro enterprise com filete #C2410C para campo laranja-queimado profundo (#431407/#7C2D12) ocupando a landing e a coluna de navegação logada, preservando a grade clínica neutra densa (#F7F8FA/#FFFFFF) no miolo",
-  "layout": "Forma: régua de horas e grade por profissional; Navegação: coluna à direita em laranja-queimado profundo com bloco ativo; Campo: laranja-queimado profundo na landing e no selo logado, grade neutra densa no trabalho; clínica médica e odontológica em SolidJS + Hono + node:sqlite"
+  "layout": "Clínica médica e odontológica em SolidJS + Hono + node:sqlite; landing editorial com linha do dia, app com agenda em grade por profissional e rail sálvia"
 }

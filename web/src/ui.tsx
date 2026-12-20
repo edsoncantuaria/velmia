@@ -1,59 +1,30 @@
-import { createEffect, createSignal, For, on, onCleanup, onMount, Show, type JSX } from "solid-js";
-import { createMorph, type Morph } from "morphicons/dom";
+import { createEffect, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import ChevronDown from "lucide-solid/icons/chevron-down";
+import HeartPulse from "lucide-solid/icons/heart-pulse";
+import ChevronLeft from "lucide-solid/icons/chevron-left";
+import ChevronRight from "lucide-solid/icons/chevron-right";
+import InfoIcon from "lucide-solid/icons/info";
+import Ellipsis from "lucide-solid/icons/ellipsis";
+import X from "lucide-solid/icons/x";
 import { fmtDay } from "./api";
 
-/** Chevron de estado (fechado/aberto) com morph de mola; respeita o reduced-motion do sistema. */
+/** Chevron de estado: gira 180° com a transição do CSS (.state-chevron), sem biblioteca de morph. */
 export function StateChevron(props: { open: boolean; class?: string }) {
-  let path: SVGPathElement | undefined;
-  let morph: Morph | undefined;
-  onMount(() => {
-    if (path) {
-      morph = createMorph(path, props.open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6", {
-        reducedMotion: "user",
-        strokeWidth: 2,
-      });
-    }
-  });
-  createEffect(
-    on(
-      () => props.open,
-      (open) => morph?.morphTo(open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"),
-      { defer: true },
-    ),
-  );
-  onCleanup(() => morph?.destroy());
   return (
-    <svg
-      class={props.class}
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      style="display:block;flex:none"
+    <ChevronDown
+      class={`state-chevron${props.open ? " open" : ""}${props.class ? ` ${props.class}` : ""}`}
+      size={14}
+      stroke-width={2}
       aria-hidden="true"
-    >
-      <path ref={path} d="M6 9l6 6 6-6" />
-    </svg>
+    />
   );
 }
 
+/** Marca do Velmia: HeartPulse (lucide-solid) em disco sálvia — ícone próprio do produto. */
 export function Logo() {
   return (
     <span class="logo" aria-hidden="true">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6" />
-        <polyline
-          points="5,12 9,12 11,7 14,16 16,12 19,12"
-          stroke="currentColor"
-          stroke-width="1.6"
-          fill="none"
-          stroke-linejoin="round"
-        />
-      </svg>
+      <HeartPulse size={20} stroke-width={2} aria-hidden="true" />
     </span>
   );
 }
@@ -69,7 +40,7 @@ export function Info(props: { text: string }) {
         aria-expanded={open()}
         onClick={() => setOpen(!open())}
       >
-        ⓘ
+        <InfoIcon size={15} aria-hidden="true" />
       </button>
       <Show when={open()}>
         <span class="info-pop" role="note">
@@ -179,11 +150,11 @@ export function DateField(props: { label: string; value: string; onChange: (v: s
           <span class="calendar" role="dialog" aria-label={props.label}>
             <span class="calendar-head">
               <button type="button" aria-label="Mês anterior" onClick={() => move(-1)}>
-                ‹
+                <ChevronLeft size={16} aria-hidden="true" />
               </button>
               <strong>{monthName()}</strong>
               <button type="button" aria-label="Próximo mês" onClick={() => move(1)}>
-                ›
+                <ChevronRight size={16} aria-hidden="true" />
               </button>
             </span>
             <span class="calendar-grid">
@@ -302,7 +273,7 @@ export function Modal(props: { heading: string; onClose: () => void; children: J
         <div class="modal-head">
           <h2>{props.heading}</h2>
           <button type="button" class="icon-btn" aria-label="Fechar" onClick={props.onClose}>
-            ×
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
         {props.children}
@@ -373,7 +344,7 @@ export function RowMenu(props: { label: string; items: RowMenuItem[] }) {
         aria-label={props.label}
         onClick={toggle}
       >
-        …
+        <Ellipsis size={16} aria-hidden="true" />
       </button>
       <Show when={open()}>
         <span class="row-menu-pop" role="menu" style={{ top: `${pos().top}px`, right: `${pos().right}px` }}>

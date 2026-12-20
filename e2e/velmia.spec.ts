@@ -7,7 +7,7 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /agenda, o prontuário/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /horário certo/ })).toBeVisible();
   const landingMobileOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -15,13 +15,19 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /agenda, o prontuário/ })).toBeVisible();
-  await expect(page.getByText("Encaixe autorizado 09:20").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: /horário certo/ })).toBeVisible();
   await expect(page.getByText("GUIA-00001", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Ana Beatriz Costa/ }).click();
+  await expect(page.getByRole("status").getByText(/Conflito travado: Dra\. Marina/)).toBeVisible();
+  await page.getByRole("button", { name: "Encaixar 09:20 com a Dra. Marina" }).click();
+  await expect(page.getByRole("status").getByText(/Encaixe autorizado 09:20/)).toBeVisible();
+  await expect(page.getByText("GUIA-00002", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Desfazer encaixe" }).click();
+  await expect(page.getByText("GUIA-00002", { exact: true })).toHaveCount(0);
   await page.getByLabel("E-mail").fill("capturas@velmia.example.com");
   await page.getByLabel("Senha").fill("velmia-exemplo-2026");
   await page.getByRole("button", { name: "Entrar na clínica", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Agenda" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Agenda", exact: true })).toBeVisible();
   await expect(page.getByText("Ana Beatriz Costa").first()).toBeVisible();
   await expect(page.getByLabel("Buscar paciente")).toBeVisible();
   await expect(page.getByRole("button", { name: /Todos ·/ })).toBeVisible();
@@ -93,7 +99,7 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
     .getByRole("button", { name: /agenda/i })
     .last()
     .click();
-  await expect(page.getByRole("heading", { name: "Agenda" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Agenda", exact: true })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
