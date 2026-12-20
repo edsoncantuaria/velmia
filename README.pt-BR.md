@@ -1,10 +1,16 @@
-# Zevra
+# Velmia
 
 Clínica médica e odontológica: agenda por profissional e sala com trava de conflito e encaixe, pacientes e profissionais com foto, prontuário com evolução e anexo, convênios com tabela de procedimentos, guias, glosas com recurso, contas a receber, lembrete por e-mail e relatório por período.
 
+![Landing](capturas/landing-1440.png)
+
 ![Agenda](capturas/agenda-1440.png)
 
-![Faturamento](capturas/faturamento-1440.png)
+![Relatório](capturas/relatorio-1440.png)
+
+| Agenda no celular | Landing no celular |
+|---|---|
+| ![Agenda 390](capturas/agenda-390.png) | ![Landing 390](capturas/landing-390.png) |
 
 ## Funcionalidades
 
@@ -13,7 +19,8 @@ Clínica médica e odontológica: agenda por profissional e sala com trava de co
 - **Prontuários** — evolução, procedimentos feitos e anexo em PDF ou imagem.
 - **Convênios** — convênio com registro ANS e prazo, procedimentos com código e tabela de preços por convênio.
 - **Faturamento** — guia gerada do atendimento pelo preço da tabela, recebimento parcial, glosa com motivo, recurso e decisão, contas a receber.
-- **Relatório** — atendimentos por período e profissional, faltas e faturamento.
+- **Relatório** — comparecimento por profissional com média do período e fração, consultas realizadas, recebido, faltas e faturamento.
+- **Navegação** — sidebar branca agrupada com busca de paciente, ação principal de agendamento, contadores de fila e widget de agenda do dia com mini-calendário; barra inferior no celular.
 - **Plano** — limites por plano e cobrança Pix, Mercado Pago ou Stripe de 1 a 12 vezes, com pagamento parcial. Sem provedor configurado, o sistema avisa o que falta.
 
 Interface em português, inglês e espanhol. Conta com sessão real e recuperação de senha por e-mail SMTP.

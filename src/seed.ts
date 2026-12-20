@@ -3,7 +3,7 @@ import { hashPassword, id, nowIso, todaySP } from "./util.js";
 
 /** Dados fictícios de demonstração, identificados como exemplo. Só entra com SEED_DEMO=1 ou npm run seed. */
 export function seedDemo(db: Db, now = new Date()) {
-  if (db.get("SELECT id FROM users WHERE email = 'capturas@zevra.example.com'")) return;
+  if (db.get("SELECT id FROM users WHERE email = 'capturas@velmia.example.com'")) return;
   const clinicId = id("cli");
   const userId = id("usr");
   const today = todaySP(now);
@@ -27,8 +27,8 @@ export function seedDemo(db: Db, now = new Date()) {
       userId,
       clinicId,
       "Edson Exemplo",
-      "capturas@zevra.example.com",
-      hashPassword("zevra-exemplo-2026"),
+      "capturas@velmia.example.com",
+      hashPassword("velmia-exemplo-2026"),
       nowIso(),
     );
     const ins1 = id("ins");
@@ -103,7 +103,7 @@ export function seedDemo(db: Db, now = new Date()) {
         name,
         specialty,
         council,
-        `${key}@zevra.example.com`,
+        `${key}@velmia.example.com`,
         "21 98888-0000",
         photo(
           name
@@ -135,12 +135,12 @@ export function seedDemo(db: Db, now = new Date()) {
     }
     const patients: Record<string, string> = {};
     const patientRows: [string, string, string, string][] = [
-      ["ana", "Ana Beatriz Costa", ins1, "ana@zevra.example.com"],
-      ["carlos", "Carlos Eduardo Melo", ins2, "carlos@zevra.example.com"],
-      ["fernanda", "Fernanda Rocha", ins1, "fernanda@zevra.example.com"],
-      ["joao", "João Pedro Almeida", "", "joao@zevra.example.com"],
-      ["luciana", "Luciana Prado", ins2, "luciana@zevra.example.com"],
-      ["marcos", "Marcos Vinícius Dias", ins1, "marcos@zevra.example.com"],
+      ["ana", "Ana Beatriz Costa", ins1, "ana@velmia.example.com"],
+      ["carlos", "Carlos Eduardo Melo", ins2, "carlos@velmia.example.com"],
+      ["fernanda", "Fernanda Rocha", ins1, "fernanda@velmia.example.com"],
+      ["joao", "João Pedro Almeida", "", "joao@velmia.example.com"],
+      ["luciana", "Luciana Prado", ins2, "luciana@velmia.example.com"],
+      ["marcos", "Marcos Vinícius Dias", ins1, "marcos@velmia.example.com"],
     ];
     for (const [key, name, insuranceId, email] of patientRows) {
       patients[key] = id("pat");
@@ -270,5 +270,5 @@ export function seedDemo(db: Db, now = new Date()) {
 
 if (process.argv[1]?.endsWith("seed.js")) {
   const { Db } = await import("./db.js");
-  seedDemo(new Db(process.env.DATABASE_PATH ?? "./zevra.db"));
+  seedDemo(new Db(process.env.DATABASE_PATH ?? "./velmia.db"));
 }

@@ -98,10 +98,33 @@ const dict = {
     en: "Password updated. Log in with the new one.",
     es: "Contraseña cambiada. Ingrese con la nueva.",
   },
+  groupOperation: { pt: "Operação", en: "Operations", es: "Operación" },
+  groupClinical: { pt: "Clínico", en: "Clinical", es: "Clínico" },
+  groupFinance: { pt: "Financeiro", en: "Finance", es: "Finanzas" },
+  groupAccount: { pt: "Conta", en: "Account", es: "Cuenta" },
+  scheduleVisit: { pt: "Agendar consulta", en: "Book visit", es: "Agendar consulta" },
+  searchPatient: {
+    pt: "Buscar paciente…",
+    en: "Search patient…",
+    es: "Buscar paciente…",
+  },
+  globalSearch: {
+    pt: "Busca global de paciente",
+    en: "Global patient search",
+    es: "Búsqueda global de paciente",
+  },
+  dayAgenda: { pt: "Agenda do dia", en: "Day schedule", es: "Agenda del día" },
+  viewAgenda: { pt: "Ver agenda", en: "View schedule", es: "Ver agenda" },
+  noVisitsDay: {
+    pt: "Nenhuma consulta neste dia.",
+    en: "No visits on this day.",
+    es: "Ninguna consulta en este día.",
+  },
+  today: { pt: "Hoje", en: "Today", es: "Hoy" },
   landingFoot: {
-    pt: "Zevra · agenda, prontuário, convênios e faturamento para clínicas médicas e odontológicas.",
-    en: "Zevra · schedule, clinical records, insurers, and billing for medical and dental clinics.",
-    es: "Zevra · agenda, historia clínica, convenios y facturación para clínicas médicas y odontológicas.",
+    pt: "Velmia · agenda, prontuário, convênios e faturamento para clínicas médicas e odontológicas.",
+    en: "Velmia · schedule, clinical records, insurers, and billing for medical and dental clinics.",
+    es: "Velmia · agenda, historia clínica, convenios y facturación para clínicas médicas y odontológicas.",
   },
 } as const;
 export type Key = keyof typeof dict;

@@ -287,7 +287,7 @@ export function registerFaturamento(app: Hono, ctx: Context) {
         clinicName: me.clinicName,
         purpose: "plan",
         refId: plan.key,
-        title: `Zevra ${plan.name} — ${me.clinicName}`,
+        title: `Velmia ${plan.name} — ${me.clinicName}`,
         provider: input.provider,
         amountCents: input.amountCents,
         installments: input.installments,

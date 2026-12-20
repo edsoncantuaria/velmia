@@ -31,7 +31,7 @@ export function createContext(deps: AppDeps) {
   const sendMail = deps.sendMail ?? makeSender(mailEnv);
   const now = deps.now ?? (() => new Date());
   const auth = (c: { req: { header: (n: string) => string | undefined } }): SessionUser => {
-    const cookie = getCookie(c as never, "zevra_session");
+    const cookie = getCookie(c as never, "velmia_session");
     if (!cookie) throw new HttpError(401, "Entre na sua conta para continuar.");
     const row = db.get<SessionUser & { expiresAt: string }>(
       `SELECT u.id AS userId, u.clinic_id AS clinicId, u.name, u.email,

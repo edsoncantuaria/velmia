@@ -26,7 +26,7 @@ export function createApp(deps: AppDeps) {
     return c.json({ error: "Algo falhou aqui dentro. Tente de novo." }, 500);
   });
 
-  app.get("/api/health", (c) => c.json({ ok: true, app: "zevra" }));
+  app.get("/api/health", (c) => c.json({ ok: true, app: "velmia" }));
   app.get("/api/plans", (c) => c.json({ plans: PLANS }));
 
   app.post("/api/auth/register", async (c) => {
@@ -67,7 +67,7 @@ export function createApp(deps: AppDeps) {
       userId,
       new Date(now().getTime() + 30 * 864e5).toISOString(),
     );
-    setCookie(c, "zevra_session", session, {
+    setCookie(c, "velmia_session", session, {
       httpOnly: true,
       sameSite: "Lax",
       path: "/",
@@ -91,7 +91,7 @@ export function createApp(deps: AppDeps) {
       user.id,
       new Date(now().getTime() + 30 * 864e5).toISOString(),
     );
-    setCookie(c, "zevra_session", session, {
+    setCookie(c, "velmia_session", session, {
       httpOnly: true,
       sameSite: "Lax",
       path: "/",
@@ -101,9 +101,9 @@ export function createApp(deps: AppDeps) {
   });
 
   app.post("/api/auth/logout", (c) => {
-    const cookie = getCookie(c, "zevra_session");
+    const cookie = getCookie(c, "velmia_session");
     if (cookie) db.run("DELETE FROM sessions WHERE token = ?", cookie);
-    deleteCookie(c, "zevra_session", { path: "/" });
+    deleteCookie(c, "velmia_session", { path: "/" });
     return c.json({ ok: true });
   });
 
@@ -120,7 +120,7 @@ export function createApp(deps: AppDeps) {
     );
     await sendMail(
       input.email.toLowerCase(),
-      "Recuperar senha no Zevra",
+      "Recuperar senha no Velmia",
       `Você pediu para recuperar sua senha.\n\nAbra ${paymentEnv.appUrl}/?reset=${reset} em até 1 hora e escolha uma nova senha.\nSe não foi você, ignore este e-mail.`,
     );
     return c.json({ ok: true });

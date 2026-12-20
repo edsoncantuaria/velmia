@@ -37,6 +37,17 @@ export function Report(props: { notify: Notify }) {
   void load();
   const visibleRows = () =>
     (report()?.byProfessional ?? []).filter((row) => !onlyNoShows() || row.noShows > 0);
+  const attendance = (row: ReportData["byProfessional"][number]) => {
+    const base = row.attended + row.noShows;
+    return base ? (row.attended / base) * 100 : 0;
+  };
+  const averageAttendance = () => {
+    const r = report();
+    if (!r) return 0;
+    const base = r.totals.attended + r.totals.noShows;
+    return base ? (r.totals.attended / base) * 100 : 0;
+  };
+  const pct = (value: number) => `${value.toFixed(0).replace(".", ",")}%`;
   return (
     <section>
       <div class="toolbar">
@@ -47,6 +58,53 @@ export function Report(props: { notify: Notify }) {
         </button>
       </div>
       <Show when={report()}>
+        <div class="insights">
+          <div class="hero-pair">
+            <div class="hero-num">
+              <span>Consultas realizadas</span>
+              <strong class="num">{report()!.totals.attended}</strong>
+              <small>
+                {pct(averageAttendance())} de comparecimento ({report()!.totals.attended}/
+                {report()!.totals.attended + report()!.totals.noShows})
+              </small>
+            </div>
+            <div class="hero-num">
+              <span>Recebido no período</span>
+              <strong class="num">{brl(report()!.receivedCents)}</strong>
+              <small>
+                Faturado {brl(report()!.billedCents)} · A receber {brl(report()!.openCents)}
+              </small>
+            </div>
+          </div>
+          <div class="insights-chart" aria-label="Comparecimento por profissional">
+            <div class="insights-head">
+              <h2>Comparecimento por profissional</h2>
+              <span class="num">Média do período {pct(averageAttendance())}</span>
+            </div>
+            <div class="bars">
+              <div class="benchmark" style={{ bottom: `${averageAttendance()}%` }} aria-hidden="true" />
+              <For each={report()!.byProfessional}>
+                {(row) => (
+                  <div class="bar-col">
+                    <span class="bar-label num">
+                      {pct(attendance(row))}{" "}
+                      <small>
+                        ({row.attended}/{row.attended + row.noShows})
+                      </small>
+                    </span>
+                    <div
+                      class={`bar${attendance(row) < averageAttendance() ? " below" : ""}`}
+                      style={{ height: `${Math.max(attendance(row), 2)}%` }}
+                      tabindex="0"
+                      title={`${row.professionalName}: ${row.attended} de ${row.attended + row.noShows} consultas`}
+                    />
+                    <span class="bar-name">{row.professionalName}</span>
+                  </div>
+                )}
+              </For>
+            </div>
+          </div>
+        </div>
         <div class="kpi-bar">
           <button
             type="button"

@@ -1,4 +1,4 @@
-# Zevra
+# Velmia
 
 Clínica médica y odontológica: agenda por profesional y sala con bloqueo de conflictos y encajes, pacientes y profesionales con foto, historia clínica con evolución y adjuntos, convenios con tabla de procedimientos, guías, glosas con recurso, cuentas por cobrar, recordatorio por correo e informe por período.
 

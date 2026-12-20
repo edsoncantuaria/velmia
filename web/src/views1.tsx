@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { post, put, todayLocal } from "./api";
 import type { Appointment, Data, Notify } from "./types";
 import { Avatar, DateField, Info, Modal, Picker, StatusDot } from "./ui";
@@ -27,6 +27,7 @@ export function Agenda(props: {
   reload: () => Promise<void>;
   notify: Notify;
   onOpenAppointment?: () => void;
+  openSignal?: number;
 }) {
   const [editing, setEditing] = createSignal<Partial<Appointment> | null>(null);
   const [form, setForm] = createSignal<Record<string, string>>({});
@@ -78,6 +79,12 @@ export function Agenda(props: {
       props.notify((e as Error).message, true);
     }
   };
+  let seenOpenSignal = props.openSignal ?? 0;
+  createEffect(() => {
+    const signal = props.openSignal ?? 0;
+    if (signal > seenOpenSignal) open();
+    seenOpenSignal = signal;
+  });
   const act = async (path: string, message: string) => {
     try {
       await post(path, {});
@@ -115,7 +122,7 @@ export function Agenda(props: {
         </button>
         <Info text="Conflito de horário do mesmo profissional ou da mesma sala é travado. Encaixe é a exceção marcada de propósito." />
         <span class="spacer" />
-        <button type="button" class="btn primary" onClick={() => open()}>
+        <button type="button" class="btn primary agenda-cta" onClick={() => open()}>
           Agendar consulta
         </button>
       </div>

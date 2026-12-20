@@ -2,7 +2,7 @@ import { createSignal, For, onMount, Show } from "solid-js";
 import { api, post, todayLocal } from "./api";
 import { t, type Key, type Lang } from "./i18n";
 import type { Data } from "./types";
-import { Info, Logo } from "./ui";
+import { Avatar, Info, Logo } from "./ui";
 import { LanguagePicker } from "./language-picker";
 import { Agenda } from "./views1";
 import { Patients, Team } from "./views-patients";
@@ -11,16 +11,17 @@ import { Billing } from "./views3";
 import { PlanView, Report } from "./views-plan";
 
 type View = "agenda" | "patients" | "team" | "records" | "insurances" | "billing" | "report" | "plan";
-const NAV: { view: View; key: Key; icon: string }[] = [
-  { view: "agenda", key: "agenda", icon: "▦" },
-  { view: "patients", key: "patients", icon: "◉" },
-  { view: "team", key: "team", icon: "⬡" },
-  { view: "records", key: "records", icon: "▤" },
-  { view: "insurances", key: "insurances", icon: "▧" },
-  { view: "billing", key: "billing", icon: "▥" },
-  { view: "report", key: "report", icon: "▩" },
-  { view: "plan", key: "plan", icon: "▭" },
+const NAV: { view: View; key: Key; icon: string; group: Key }[] = [
+  { view: "agenda", key: "agenda", icon: "▦", group: "groupOperation" },
+  { view: "patients", key: "patients", icon: "◉", group: "groupOperation" },
+  { view: "team", key: "team", icon: "⬡", group: "groupOperation" },
+  { view: "records", key: "records", icon: "▤", group: "groupClinical" },
+  { view: "insurances", key: "insurances", icon: "▧", group: "groupFinance" },
+  { view: "billing", key: "billing", icon: "▥", group: "groupFinance" },
+  { view: "report", key: "report", icon: "▩", group: "groupFinance" },
+  { view: "plan", key: "plan", icon: "▭", group: "groupAccount" },
 ];
+const NAV_GROUPS: Key[] = ["groupOperation", "groupClinical", "groupFinance", "groupAccount"];
 interface Me {
   name: string;
   email: string;
@@ -44,7 +45,7 @@ export default function App() {
   const [me, setMe] = createSignal<Me | null>(null);
   const [loading, setLoading] = createSignal(true);
   const [view, setView] = createSignal<View>("agenda");
-  const [lang, setLang] = createSignal<Lang>((localStorage.getItem("zevra-lang") as Lang) || "pt");
+  const [lang, setLang] = createSignal<Lang>((localStorage.getItem("velmia-lang") as Lang) || "pt");
   const [data, setData] = createSignal<Data>(emptyData);
   const [day, setDay] = createSignal(todayLocal());
   const [toast, setToast] = createSignal<{
@@ -54,6 +55,8 @@ export default function App() {
     action?: () => void;
   } | null>(null);
   const [moreOpen, setMoreOpen] = createSignal(false);
+  const [scheduleSignal, setScheduleSignal] = createSignal(0);
+  const [globalQuery, setGlobalQuery] = createSignal("");
   const [navSettling, setNavSettling] = createSignal(false);
   const settleNav = () => {
     setNavSettling(false);
@@ -112,7 +115,7 @@ export default function App() {
   };
   const changeLang = (next: string) => {
     setLang(next as Lang);
-    localStorage.setItem("zevra-lang", next);
+    localStorage.setItem("velmia-lang", next);
   };
   const logout = async () => {
     await post("/api/auth/logout", {});
@@ -122,6 +125,54 @@ export default function App() {
   const go = (next: View) => {
     setView(next);
     setMoreOpen(false);
+  };
+  const navCount = (itemView: View) => {
+    if (itemView === "agenda")
+      return data().appointments.filter((a) => a.status === "agendado" || a.status === "confirmado").length;
+    if (itemView === "billing")
+      return data().bills.filter((b) => b.status === "vencida" || b.status === "glosada").length;
+    return 0;
+  };
+  const dayAppointments = () =>
+    data()
+      .appointments.slice()
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const nextAppointmentId = () => {
+    const now = new Date();
+    const stamp = `${todayLocal()}T${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    return dayAppointments().find(
+      (a) => a.startsAt >= stamp && a.status !== "cancelado" && a.status !== "atendido",
+    )?.id;
+  };
+  const calendarCells = () => {
+    const [year, month] = day().split("-").map(Number);
+    const first = new Date(year, month - 1, 1);
+    const startOffset = first.getDay();
+    const daysInMonth = new Date(year, month, 0).getDate();
+    return Array.from({ length: 42 }, (_, i) => {
+      const date = new Date(year, month - 1, i - startOffset + 1);
+      const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      return { iso, label: date.getDate(), inMonth: date.getMonth() === month - 1 };
+    }).filter((cell, i) => i < 35 || cell.inMonth || daysInMonth + startOffset > 35);
+  };
+  const monthLabel = () =>
+    new Intl.DateTimeFormat(lang() === "pt" ? "pt-BR" : lang() === "es" ? "es" : "en", {
+      month: "long",
+      year: "numeric",
+    }).format(new Date(`${day()}T12:00:00`));
+  const shiftMonth = (delta: number) => {
+    const [year, month, date] = day().split("-").map(Number);
+    const next = new Date(year, month - 1 + delta, Math.min(date, 28));
+    changeDay(
+      `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`,
+    );
+  };
+  const searchResults = () => {
+    const q = globalQuery().trim().toLowerCase();
+    if (q.length < 2) return [];
+    return data()
+      .patients.filter((patient) => patient.name.toLowerCase().includes(q))
+      .slice(0, 5);
   };
 
   return (
@@ -155,9 +206,6 @@ export default function App() {
                   <h1>{t(lang(), NAV.find((n) => n.view === view())!.key)}</h1>
                   <p>{me()!.clinicName}</p>
                 </div>
-                <div class="head-actions">
-                  <LanguagePicker label={t(lang(), "language")} value={lang()} onChange={changeLang} />
-                </div>
               </header>
               <Show when={view() === "agenda"}>
                 <Agenda
@@ -167,6 +215,7 @@ export default function App() {
                   reload={reload}
                   notify={notify}
                   onOpenAppointment={settleNav}
+                  openSignal={scheduleSignal()}
                 />
               </Show>
               <Show when={view() === "patients"}>
@@ -192,36 +241,164 @@ export default function App() {
               </Show>
             </main>
             <aside class="side-nav">
-              <div class="brand">
-                <Logo />
-                <strong>Zevra</strong>
-              </div>
-              <nav aria-label="Principal">
-                <For each={NAV}>
-                  {(item) => (
-                    <button
-                      type="button"
-                      class={
-                        view() === item.view
-                          ? navSettling()
-                            ? "nav-item active settling"
-                            : "nav-item active"
-                          : "nav-item"
-                      }
-                      onClick={() => go(item.view)}
-                    >
-                      <span aria-hidden="true">{item.icon}</span>
-                      {t(lang(), item.key)}
-                    </button>
-                  )}
-                </For>
-              </nav>
-              <div class="side-foot">
-                <strong>{me()!.name}</strong>
-                <small>{me()!.email}</small>
-                <button type="button" class="btn ghost" onClick={logout}>
-                  {t(lang(), "logout")}
+              <div class="side-top">
+                <button type="button" class="brand brand-btn" onClick={() => go("agenda")}>
+                  <Logo />
+                  <strong>Velmia</strong>
                 </button>
+                <div class="side-search">
+                  <input
+                    type="search"
+                    placeholder={t(lang(), "searchPatient")}
+                    aria-label={t(lang(), "globalSearch")}
+                    value={globalQuery()}
+                    onInput={(e) => setGlobalQuery(e.currentTarget.value)}
+                  />
+                  <Show when={searchResults().length}>
+                    <div class="side-search-results">
+                      <For each={searchResults()}>
+                        {(patient) => (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGlobalQuery("");
+                              go("patients");
+                            }}
+                          >
+                            <Avatar photo={patient.photo} name={patient.name} />
+                            <span>{patient.name}</span>
+                          </button>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
+                </div>
+                <button
+                  type="button"
+                  class="btn primary side-cta"
+                  onClick={() => {
+                    go("agenda");
+                    setScheduleSignal(scheduleSignal() + 1);
+                  }}
+                >
+                  <span aria-hidden="true">+</span> {t(lang(), "scheduleVisit")}
+                </button>
+              </div>
+              <div class="side-scroll">
+                <nav aria-label="Principal">
+                  <For each={NAV_GROUPS}>
+                    {(group) => (
+                      <div class="nav-group">
+                        <p class="nav-group-label">{t(lang(), group)}</p>
+                        <For each={NAV.filter((item) => item.group === group)}>
+                          {(item) => (
+                            <button
+                              type="button"
+                              class={
+                                view() === item.view
+                                  ? navSettling()
+                                    ? "nav-item active settling"
+                                    : "nav-item active"
+                                  : "nav-item"
+                              }
+                              aria-current={view() === item.view ? "page" : undefined}
+                              onClick={() => go(item.view)}
+                            >
+                              <span class="nav-icon" aria-hidden="true">
+                                {item.icon}
+                              </span>
+                              <span class="nav-label">{t(lang(), item.key)}</span>
+                              <Show when={navCount(item.view) > 0}>
+                                <span class="nav-count num">{navCount(item.view)}</span>
+                              </Show>
+                            </button>
+                          )}
+                        </For>
+                      </div>
+                    )}
+                  </For>
+                </nav>
+                <section class="tempo-widget" aria-label={t(lang(), "dayAgenda")}>
+                  <div class="tempo-head">
+                    <p class="nav-group-label">{t(lang(), "dayAgenda")}</p>
+                    <button type="button" class="tempo-link" onClick={() => go("agenda")}>
+                      {t(lang(), "viewAgenda")}
+                    </button>
+                  </div>
+                  <div class="mini-cal-head">
+                    <strong>{monthLabel()}</strong>
+                    <span>
+                      <button type="button" aria-label="Mês anterior" onClick={() => shiftMonth(-1)}>
+                        ‹
+                      </button>
+                      <button type="button" aria-label="Próximo mês" onClick={() => shiftMonth(1)}>
+                        ›
+                      </button>
+                    </span>
+                  </div>
+                  <div class="mini-cal" role="grid" aria-label={monthLabel()}>
+                    <For each={calendarCells()}>
+                      {(cell) => (
+                        <button
+                          type="button"
+                          class={`mini-day${cell.inMonth ? "" : " outside"}${cell.iso === day() ? " selected" : ""}${cell.iso === todayLocal() ? " today" : ""}`}
+                          aria-label={cell.iso}
+                          aria-pressed={cell.iso === day()}
+                          onClick={() => {
+                            changeDay(cell.iso);
+                            go("agenda");
+                          }}
+                        >
+                          <span class="num">{cell.label}</span>
+                          <Show when={cell.iso === day() && dayAppointments().length}>
+                            <span class="mini-dot" aria-hidden="true" />
+                          </Show>
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                  <button type="button" class="tempo-today" onClick={() => changeDay(todayLocal())}>
+                    {t(lang(), "today")}
+                  </button>
+                  <div class="tempo-list">
+                    <Show
+                      when={dayAppointments().length}
+                      fallback={<p class="tempo-empty">{t(lang(), "noVisitsDay")}</p>}
+                    >
+                      <For each={dayAppointments().slice(0, 4)}>
+                        {(apt) => (
+                          <button
+                            type="button"
+                            class={`tempo-item${apt.id === nextAppointmentId() ? " next" : ""}`}
+                            onClick={() => go("agenda")}
+                          >
+                            <span class="tempo-time num">{apt.startsAt.slice(11)}</span>
+                            <Avatar photo={apt.patientPhoto} name={apt.patientName} />
+                            <span class="tempo-patient">
+                              <strong>{apt.patientName}</strong>
+                              <small>{apt.professionalName}</small>
+                            </span>
+                          </button>
+                        )}
+                      </For>
+                    </Show>
+                  </div>
+                </section>
+              </div>
+              <div class="side-foot">
+                <div class="side-user">
+                  <Avatar photo="" name={me()!.name} />
+                  <span>
+                    <strong>{me()!.name}</strong>
+                    <small>{me()!.clinicName}</small>
+                  </span>
+                </div>
+                <div class="side-foot-actions">
+                  <LanguagePicker label={t(lang(), "language")} value={lang()} onChange={changeLang} />
+                  <button type="button" class="btn ghost side-logout" onClick={logout}>
+                    {t(lang(), "logout")}
+                  </button>
+                </div>
               </div>
             </aside>
             <nav class="bottom-bar" aria-label="Principal">
@@ -266,6 +443,9 @@ export default function App() {
                     </button>
                   )}
                 </For>
+                <div class="more-lang">
+                  <LanguagePicker label={t(lang(), "language")} value={lang()} onChange={changeLang} />
+                </div>
                 <button type="button" class="nav-item" onClick={logout}>
                   {t(lang(), "logout")}
                 </button>
@@ -340,7 +520,7 @@ function Landing(props: {
       <header class="landing-head">
         <span class="brand">
           <Logo />
-          <strong>Zevra</strong>
+          <strong>Velmia</strong>
         </span>
         <LanguagePicker label={t(props.lang, "language")} value={props.lang} onChange={props.changeLang} />
       </header>

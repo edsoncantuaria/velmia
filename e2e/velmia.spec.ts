@@ -18,8 +18,8 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /agenda, o prontuário/ })).toBeVisible();
   await expect(page.getByText("Encaixe autorizado 09:20").first()).toBeVisible();
   await expect(page.getByText("GUIA-00001", { exact: true })).toBeVisible();
-  await page.getByLabel("E-mail").fill("capturas@zevra.example.com");
-  await page.getByLabel("Senha").fill("zevra-exemplo-2026");
+  await page.getByLabel("E-mail").fill("capturas@velmia.example.com");
+  await page.getByLabel("Senha").fill("velmia-exemplo-2026");
   await page.getByRole("button", { name: "Entrar na clínica", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Agenda" })).toBeVisible();
   await expect(page.getByText("Ana Beatriz Costa").first()).toBeVisible();
@@ -31,7 +31,7 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   await page.getByRole("button", { name: "Cancelar" }).click();
 
   await page.getByRole("button", { name: /Pacientes/ }).click();
-  await expect(page.getByText("Carlos Eduardo Melo")).toBeVisible();
+  await expect(page.getByText("Carlos Eduardo Melo").first()).toBeVisible();
   await page.getByRole("button", { name: "Ações de Carlos Eduardo Melo" }).click();
   await page.getByRole("menuitem", { name: "Editar" }).click();
   await expect(page.getByRole("dialog", { name: "Paciente" })).toBeVisible();
@@ -41,9 +41,9 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   await page.getByLabel("Buscar paciente").fill("");
   await page.getByRole("button", { name: "Cadastrar paciente" }).click();
   await page.getByLabel("Nome completo").fill("Paciente E2E");
-  await page.getByLabel("E-mail para lembrete").fill("e2e@zevra.example.com");
+  await page.getByLabel("E-mail para lembrete").fill("e2e@velmia.example.com");
   await page.getByRole("button", { name: "Salvar" }).click();
-  await expect(page.getByText("Paciente E2E")).toBeVisible();
+  await expect(page.getByText("Paciente E2E").first()).toBeVisible();
 
   await page.getByRole("button", { name: /Prontuários/ }).click();
   await expect(page.getByText(/dispneia/)).toBeVisible();
@@ -76,7 +76,7 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   await page.getByRole("button", { name: "Cancelar" }).click();
 
   await page.getByRole("button", { name: /Relatório/ }).click();
-  await expect(page.getByText("Faturado")).toBeVisible();
+  await expect(page.getByText("Faturado").first()).toBeVisible();
   const faltasBadge = page.getByRole("button", { name: /Faltas/ });
   await expect(faltasBadge).toHaveAttribute("aria-pressed", "false");
   await faltasBadge.click();

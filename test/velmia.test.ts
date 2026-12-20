@@ -19,7 +19,7 @@ function setup(extra: Record<string, unknown> = {}) {
       sent.push({ to, subject, text });
     },
     paymentEnv: {
-      pixKey: "clinica@zevra.example.com",
+      pixKey: "clinica@velmia.example.com",
       pixCity: "SAO PAULO",
       stripeKey: "",
       stripeWebhookSecret: "whsec_test",
@@ -36,8 +36,8 @@ async function login(app: ReturnType<typeof createApp>) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      email: "capturas@zevra.example.com",
-      password: "zevra-exemplo-2026",
+      email: "capturas@velmia.example.com",
+      password: "velmia-exemplo-2026",
     }),
   });
   expect(res.status).toBe(200);
@@ -99,7 +99,7 @@ describe("domínio", () => {
     expect(billStatus(9000, 0, 0, "2026-12-10", "2026-12-13")).toBe("vencida");
   });
   it("pix copia-e-cola tem CRC e valor", () => {
-    const code = pixCode("clinica@zevra.example.com", "Clínica Exemplo", "São Paulo", 14900, "chg_1");
+    const code = pixCode("clinica@velmia.example.com", "Clínica Exemplo", "São Paulo", 14900, "chg_1");
     expect(code).toContain("BR.GOV.BCB.PIX");
     expect(code).toContain("149.00");
     expect(code).toMatch(/6304[0-9A-F]{4}$/);
@@ -258,7 +258,7 @@ describe("fluxo da clínica", () => {
     );
     expect(remind.status).toBe(200);
     expect(sent[0].subject).toContain("Lembrete");
-    const forgot = await app.request("/api/auth/forgot", json("", { email: "capturas@zevra.example.com" }));
+    const forgot = await app.request("/api/auth/forgot", json("", { email: "capturas@velmia.example.com" }));
     expect(forgot.status).toBe(200);
     expect(sent[1].text).toContain("reset=");
 
@@ -271,7 +271,7 @@ describe("fluxo da clínica", () => {
     });
     const failed = await noSmtp.request(
       "/api/auth/forgot",
-      json("", { email: "capturas@zevra.example.com" }),
+      json("", { email: "capturas@velmia.example.com" }),
     );
     expect(failed.status).toBe(503);
     expect(((await failed.json()) as { error: string }).error).toContain("SMTP_HOST");
@@ -300,7 +300,7 @@ describe("fluxo da clínica", () => {
       json("", {
         clinicName: "Clínica Nova",
         name: "Dona Nova",
-        email: "nova@zevra.example.com",
+        email: "nova@velmia.example.com",
         password: "senha-forte-1",
       }),
     );
@@ -386,7 +386,7 @@ describe("fluxo da clínica", () => {
     );
     const { charge } = (await checkout.json()) as { charge: { id: string } };
     const payload = JSON.stringify({
-      id: "evt_zevra_1",
+      id: "evt_velmia_1",
       type: "checkout.session.completed",
       data: { object: { metadata: { charge_id: charge.id } } },
     });

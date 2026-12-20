@@ -3,7 +3,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
 const port = 4319;
-const dbPath = "/tmp/zevra-screenshots.db";
+const dbPath = "/tmp/velmia-screenshots.db";
 rmSync(dbPath, { force: true });
 mkdirSync("capturas", { recursive: true });
 const server = spawn("node", ["dist/main.js"], {
@@ -33,8 +33,8 @@ try {
   await page.waitForTimeout(400);
   await page.screenshot({ path: "capturas/landing-390.png" });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByLabel("E-mail").fill("capturas@zevra.example.com");
-  await page.getByLabel("Senha").fill("zevra-exemplo-2026");
+  await page.getByLabel("E-mail").fill("capturas@velmia.example.com");
+  await page.getByLabel("Senha").fill("velmia-exemplo-2026");
   await page.getByRole("button", { name: "Entrar na clínica", exact: true }).click();
   await page.getByRole("heading", { name: "Agenda" }).waitFor();
   await page.waitForTimeout(400);
