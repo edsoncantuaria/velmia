@@ -1,25 +1,54 @@
 import { Hono } from "hono";
-import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { deleteCookie, getCookie } from "hono/cookie";
 import { z } from "zod";
 import { createContext, type AppDeps } from "./context.js";
 import { PLANS } from "./domain.js";
 import { registerAgenda } from "./routes-agenda.js";
 import { registerCadastros } from "./routes-cadastros.js";
+import { registerExport } from "./routes-export.js";
 import { registerFaturamento } from "./routes-faturamento.js";
 import { HttpError, hashPassword, id, nowIso, token, verifyPassword } from "./util.js";
 
 export type { AppDeps } from "./context.js";
 
+/** Nomes que a pessoa reconhece na tela, no lugar do campo técnico, nas mensagens de validação. */
+const FIELD_LABELS: Record<string, string> = {
+  patientId: "paciente",
+  professionalId: "profissional",
+  roomId: "sala",
+  name: "nome",
+  clinicName: "nome da clínica",
+  email: "e-mail",
+  password: "senha (mínimo 8 caracteres)",
+  startsAt: "início",
+  endsAt: "fim",
+  amountCents: "valor",
+  dueDate: "vencimento",
+  evolution: "evolução (mínimo 3 letras)",
+  reason: "motivo (mínimo 3 letras)",
+  appeal: "texto do recurso",
+  insuranceId: "convênio",
+  procedureId: "procedimento",
+  priceCents: "preço",
+  paymentDays: "prazo",
+};
+
 export function createApp(deps: AppDeps) {
   const ctx = createContext(deps);
-  const { db, auth, body, paymentEnv, sendMail, now } = ctx;
+  const { db, auth, body, paymentEnv, sendMail, now, startSession } = ctx;
   const app = new Hono();
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status as 400);
     if (err instanceof z.ZodError)
       return c.json(
-        { error: "Confira os campos: " + err.issues.map((i) => i.path.join(".")).join(", ") },
+        {
+          error:
+            "Confira os campos: " +
+            [...new Set(err.issues.map((i) => FIELD_LABELS[i.path.join(".")] ?? i.path.join(".")))].join(
+              ", ",
+            ),
+        },
         400,
       );
     process.stderr.write(String(err) + String.fromCharCode(10));
@@ -60,19 +89,7 @@ export function createApp(deps: AppDeps) {
         nowIso(),
       );
     });
-    const session = token();
-    db.run(
-      "INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)",
-      session,
-      userId,
-      new Date(now().getTime() + 30 * 864e5).toISOString(),
-    );
-    setCookie(c, "velmia_session", session, {
-      httpOnly: true,
-      sameSite: "Lax",
-      path: "/",
-      maxAge: 30 * 86400,
-    });
+    startSession(c, userId);
     return c.json({ ok: true }, 201);
   });
 
@@ -84,19 +101,7 @@ export function createApp(deps: AppDeps) {
     );
     if (!user || !verifyPassword(input.password, user.passwordHash))
       throw new HttpError(401, "E-mail ou senha não conferem.");
-    const session = token();
-    db.run(
-      "INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)",
-      session,
-      user.id,
-      new Date(now().getTime() + 30 * 864e5).toISOString(),
-    );
-    setCookie(c, "velmia_session", session, {
-      httpOnly: true,
-      sameSite: "Lax",
-      path: "/",
-      maxAge: 30 * 86400,
-    });
+    startSession(c, user.id);
     return c.json({ ok: true });
   });
 
@@ -159,5 +164,6 @@ export function createApp(deps: AppDeps) {
   registerCadastros(app, ctx);
   registerAgenda(app, ctx);
   registerFaturamento(app, ctx);
+  registerExport(app, ctx);
   return app;
 }

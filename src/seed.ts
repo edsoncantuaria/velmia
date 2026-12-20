@@ -270,5 +270,12 @@ export function seedDemo(db: Db, now = new Date()) {
 
 if (process.argv[1]?.endsWith("seed.js")) {
   const { Db } = await import("./db.js");
+  const { demoBlockedInProduction } = await import("./env.js");
+  if (demoBlockedInProduction()) {
+    process.stderr.write(
+      "Seed de demonstração bloqueado em produção (ALLOW_DEMO_IN_PRODUCTION=1 libera de propósito).\n",
+    );
+    process.exit(1);
+  }
   seedDemo(new Db(process.env.DATABASE_PATH ?? "./velmia.db"));
 }

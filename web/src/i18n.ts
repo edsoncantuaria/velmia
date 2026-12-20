@@ -8,6 +8,7 @@ const dict = {
   billing: { pt: "Faturamento", en: "Billing", es: "Facturación" },
   report: { pt: "Relatório", en: "Report", es: "Informe" },
   plan: { pt: "Plano", en: "Plan", es: "Plan" },
+  mainNav: { pt: "Principal", en: "Main", es: "Principal" },
   logout: { pt: "Sair", en: "Log out", es: "Salir" },
   enter: { pt: "Entrar", en: "Log in", es: "Entrar" },
   enterClinic: { pt: "Entrar na clínica", en: "Log in to clinic", es: "Entrar a la clínica" },

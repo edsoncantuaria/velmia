@@ -1,6 +1,7 @@
 import { createSignal, For, onMount, Show } from "solid-js";
 import { api, post, todayLocal } from "./api";
 import { t, type Lang } from "./i18n";
+import { lang, setLang, tr } from "./lang";
 import type { Data } from "./types";
 import { Avatar } from "./ui";
 import { Agenda } from "./agenda";
@@ -42,7 +43,6 @@ export default function App() {
   const [me, setMe] = createSignal<Me | null>(null);
   const [loading, setLoading] = createSignal(true);
   const [view, setView] = createSignal<View>("agenda");
-  const [lang, setLang] = createSignal<Lang>((localStorage.getItem("velmia-lang") as Lang) || "pt");
   const [data, setData] = createSignal<Data>(emptyData);
   const [day, setDay] = createSignal(todayLocal());
   const [toast, setToast] = createSignal<ToastState | null>(null);
@@ -97,7 +97,6 @@ export default function App() {
   };
   const changeLang = (next: string) => {
     setLang(next as Lang);
-    localStorage.setItem("velmia-lang", next);
   };
   const logout = async () => {
     await post("/api/auth/logout", {});
@@ -139,7 +138,7 @@ export default function App() {
           </Show>
         </div>
       </Show>
-      <Show when={!loading()} fallback={<p class="loading">Carregando…</p>}>
+      <Show when={!loading()} fallback={<p class="loading">{tr("Carregando…", "Loading…", "Cargando…")}</p>}>
         <Show
           when={me()}
           fallback={<Landing lang={lang()} changeLang={changeLang} notify={notify} onAuth={loadMe} />}

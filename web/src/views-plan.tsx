@@ -1,7 +1,10 @@
 import { createSignal, For, Show } from "solid-js";
 import { api, brl, fmtDay, moneyInput, parseMoney, post, todayLocal } from "./api";
+import { DataExport } from "./data-export";
+import { locale, tr } from "./lang";
+import { statusLabel } from "./status";
 import type { Charge, Notify, Plan } from "./types";
-import { Avatar, DateField, Info, Picker, StatusDot } from "./ui";
+import { Avatar, ConfirmModal, DateField, Info, Picker, StatusDot } from "./ui";
 
 interface ReportData {
   from: string;
@@ -51,35 +54,51 @@ export function Report(props: { notify: Notify }) {
   return (
     <section>
       <div class="toolbar">
-        <DateField label="De" value={from()} onChange={setFrom} />
-        <DateField label="Até" value={to()} onChange={setTo} />
+        <DateField label={tr("De", "From", "Desde")} value={from()} onChange={setFrom} />
+        <DateField label={tr("Até", "To", "Hasta")} value={to()} onChange={setTo} />
         <button type="button" class="btn primary" onClick={load}>
-          Ver período
+          {tr("Ver período", "View period", "Ver período")}
         </button>
       </div>
       <Show when={report()}>
         <div class="insights">
           <div class="hero-pair">
             <div class="hero-num">
-              <span>Consultas realizadas</span>
+              <span>{tr("Consultas realizadas", "Visits completed", "Consultas realizadas")}</span>
               <strong class="num">{report()!.totals.attended}</strong>
               <small>
-                {pct(averageAttendance())} de comparecimento ({report()!.totals.attended}/
-                {report()!.totals.attended + report()!.totals.noShows})
+                {pct(averageAttendance())} {tr("de comparecimento", "attendance", "de asistencia")} (
+                {report()!.totals.attended}/{report()!.totals.attended + report()!.totals.noShows})
               </small>
             </div>
             <div class="hero-num">
-              <span>Recebido no período</span>
+              <span>{tr("Recebido no período", "Received in period", "Cobrado en el período")}</span>
               <strong class="num">{brl(report()!.receivedCents)}</strong>
               <small>
-                Faturado {brl(report()!.billedCents)} · A receber {brl(report()!.openCents)}
+                {tr("Faturado", "Billed", "Facturado")} {brl(report()!.billedCents)} ·{" "}
+                {tr("A receber", "Receivable", "Por cobrar")} {brl(report()!.openCents)}
               </small>
             </div>
           </div>
-          <div class="insights-chart" aria-label="Comparecimento por profissional">
+          <div
+            class="insights-chart"
+            aria-label={tr(
+              "Comparecimento por profissional",
+              "Attendance by professional",
+              "Asistencia por profesional",
+            )}
+          >
             <div class="insights-head">
-              <h2>Comparecimento por profissional</h2>
-              <span class="num">Média do período {pct(averageAttendance())}</span>
+              <h2>
+                {tr(
+                  "Comparecimento por profissional",
+                  "Attendance by professional",
+                  "Asistencia por profesional",
+                )}
+              </h2>
+              <span class="num">
+                {tr("Média do período", "Period average", "Promedio del período")} {pct(averageAttendance())}
+              </span>
             </div>
             <div class="bars">
               <div class="benchmark" style={{ bottom: `${averageAttendance()}%` }} aria-hidden="true" />
@@ -96,7 +115,7 @@ export function Report(props: { notify: Notify }) {
                       class={`bar${attendance(row) < averageAttendance() ? " below" : ""}`}
                       style={{ height: `${Math.max(attendance(row), 2)}%` }}
                       tabindex="0"
-                      title={`${row.professionalName}: ${row.attended} de ${row.attended + row.noShows} consultas`}
+                      title={`${row.professionalName}: ${row.attended} ${tr("de", "of", "de")} ${row.attended + row.noShows} ${tr("consultas", "visits", "consultas")}`}
                     />
                     <span class="bar-name">{row.professionalName}</span>
                   </div>
@@ -113,18 +132,18 @@ export function Report(props: { notify: Notify }) {
             onClick={() => setOnlyNoShows(!onlyNoShows())}
           >
             <span class="dot dot-faltou" aria-hidden="true" />
-            <span>Faltas</span>
+            <span>{tr("Faltas", "No-shows", "Inasistencias")}</span>
             <strong>{report()!.totals.noShows}</strong>
           </button>
           <span class="kpi-meta">
             <span>
-              Faturado <strong>{brl(report()!.billedCents)}</strong>
+              {tr("Faturado", "Billed", "Facturado")} <strong>{brl(report()!.billedCents)}</strong>
             </span>
             <span>
-              Recebido <strong>{brl(report()!.receivedCents)}</strong>
+              {tr("Recebido", "Received", "Recibido")} <strong>{brl(report()!.receivedCents)}</strong>
             </span>
             <span>
-              A receber <strong>{brl(report()!.openCents)}</strong>
+              {tr("A receber", "Receivable", "Por cobrar")} <strong>{brl(report()!.openCents)}</strong>
             </span>
           </span>
         </div>
@@ -132,12 +151,12 @@ export function Report(props: { notify: Notify }) {
           <table class="table">
             <thead>
               <tr>
-                <th>Profissional</th>
-                <th class="right">Total</th>
-                <th class="right">Atendidos</th>
-                <th class="right">Faltas</th>
-                <th class="right">Cancelados</th>
-                <th class="right">Falta %</th>
+                <th>{tr("Profissional", "Professional", "Profesional")}</th>
+                <th class="right">{tr("Total", "Total", "Total")}</th>
+                <th class="right">{tr("Atendidos", "Seen", "Atendidos")}</th>
+                <th class="right">{tr("Faltas", "No-shows", "Inasistencias")}</th>
+                <th class="right">{tr("Cancelados", "Canceled", "Cancelados")}</th>
+                <th class="right">{tr("Falta %", "No-show %", "Inasist. %")}</th>
               </tr>
             </thead>
             <tbody>
@@ -158,7 +177,11 @@ export function Report(props: { notify: Notify }) {
                     <td class="right num">{row.noShows}</td>
                     <td class="right num">{row.cancelled}</td>
                     <td class="right num">
-                      {row.total ? ((row.noShows / row.total) * 100).toFixed(1).replace(".", ",") : "0,0"}%
+                      {((row.total ? row.noShows / row.total : 0) * 100).toLocaleString(locale(), {
+                        minimumFractionDigits: 1,
+                        maximumFractionDigits: 1,
+                      })}
+                      %
                     </td>
                   </tr>
                 )}
@@ -168,10 +191,21 @@ export function Report(props: { notify: Notify }) {
         </div>
         <Show when={!visibleRows().length}>
           <p class="empty">
-            {onlyNoShows() ? "Nenhuma falta no período." : "Nenhum atendimento no período."}
+            {onlyNoShows()
+              ? tr(
+                  "Nenhuma falta no período.",
+                  "No no-shows in the period.",
+                  "Ninguna inasistencia en el período.",
+                )
+              : tr(
+                  "Nenhum atendimento no período.",
+                  "No visits in the period.",
+                  "Ninguna atención en el período.",
+                )}
           </p>
         </Show>
       </Show>
+      <DataExport />
     </section>
   );
 }
@@ -183,6 +217,7 @@ interface BillingData {
   charges: Charge[];
   providers: { pix: boolean; stripe: boolean; mercadopago: boolean };
 }
+const chargeDot: Record<string, string> = { paid: "confirmado", pending: "agendado", canceled: "cancelado" };
 export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> }) {
   const [data, setData] = createSignal<BillingData | null>(null);
   const [form, setForm] = createSignal({
@@ -213,18 +248,39 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
       if (result.charge.checkoutUrl) window.open(result.charge.checkoutUrl, "_blank");
       props.notify(
         result.charge.pixCode
-          ? "Cobrança Pix gerada. Copie o código e confirme o pagamento abaixo."
-          : "Cobrança criada no provedor.",
+          ? tr(
+              "Cobrança Pix gerada. Copie o código e confirme o pagamento abaixo.",
+              "Pix charge created. Copy the code and confirm the payment below.",
+              "Cobro Pix generado. Copie el código y confirme el pago abajo.",
+            )
+          : tr(
+              "Cobrança criada no provedor.",
+              "Charge created with the provider.",
+              "Cobro creado en el proveedor.",
+            ),
       );
       await load();
     } catch (e) {
       props.notify((e as Error).message, true);
     }
   };
+  const [cancelCharge, setCancelCharge] = createSignal<Charge | null>(null);
+  const cancelPending = async () => {
+    const charge = cancelCharge();
+    if (!charge) return;
+    try {
+      await post(`/api/billing/charges/${charge.id}/cancel`, {});
+      props.notify(tr("Cobrança cancelada.", "Charge canceled.", "Cobro cancelado."));
+    } catch (e) {
+      props.notify((e as Error).message, true);
+    }
+    setCancelCharge(null);
+    await load();
+  };
   const confirmPix = async (chargeId: string) => {
     try {
       await post(`/api/billing/charges/${chargeId}/confirm-pix`, {});
-      props.notify("Plano atualizado.");
+      props.notify(tr("Plano atualizado.", "Plan updated.", "Plan actualizado."));
       await load();
       await props.reloadMe();
     } catch (e) {
@@ -236,15 +292,15 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
       <Show when={data()}>
         <div class="summary-strip">
           <div>
-            <span>Plano atual</span>
+            <span>{tr("Plano atual", "Current plan", "Plan actual")}</span>
             <strong>{data()!.plans.find((p) => p.key === data()!.plan)?.name}</strong>
           </div>
           <div>
-            <span>Profissionais ativos</span>
+            <span>{tr("Profissionais ativos", "Active professionals", "Profesionales activos")}</span>
             <strong>{data()!.usage.professionals}</strong>
           </div>
           <div>
-            <span>Pacientes</span>
+            <span>{tr("Pacientes", "Patients", "Pacientes")}</span>
             <strong>{data()!.usage.patients}</strong>
           </div>
         </div>
@@ -252,10 +308,10 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
           <table class="table">
             <thead>
               <tr>
-                <th>Plano</th>
-                <th class="right">Por mês</th>
-                <th class="right">Profissionais</th>
-                <th class="right">Pacientes</th>
+                <th>{tr("Plano", "Plan", "Plan")}</th>
+                <th class="right">{tr("Por mês", "Per month", "Por mes")}</th>
+                <th class="right">{tr("Profissionais", "Professionals", "Profesionales")}</th>
+                <th class="right">{tr("Pacientes", "Patients", "Pacientes")}</th>
               </tr>
             </thead>
             <tbody>
@@ -264,7 +320,7 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
                   <tr class={plan.key === data()!.plan ? "current-row" : ""}>
                     <td>
                       {plan.name}
-                      {plan.key === data()!.plan ? " · atual" : ""}
+                      {plan.key === data()!.plan ? ` · ${tr("atual", "current", "actual")}` : ""}
                     </td>
                     <td class="right num">{brl(plan.priceCents)}</td>
                     <td class="right num">{plan.maxProfessionals}</td>
@@ -276,12 +332,18 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
           </table>
         </div>
         <h2 class="section-title">
-          Pagar plano
-          <Info text="Pagamento parcial: uma parte agora e o resto depois, em 1 a 12 vezes. Sem provedor configurado, o sistema avisa o que falta em vez de fingir a cobrança." />
+          {tr("Pagar plano", "Pay for plan", "Pagar plan")}
+          <Info
+            text={tr(
+              "Pagamento parcial: uma parte agora e o resto depois, em 1 a 12 vezes. Sem provedor configurado, o sistema avisa o que falta em vez de fingir a cobrança.",
+              "Partial payment: part now and the rest later, in 1 to 12 installments. Without a configured provider, the system says what is missing instead of faking the charge.",
+              "Pago parcial: una parte ahora y el resto después, en 1 a 12 cuotas. Sin proveedor configurado, el sistema avisa qué falta en vez de fingir el cobro.",
+            )}
+          />
         </h2>
         <div class="toolbar">
           <Picker
-            label="Plano"
+            label={tr("Plano", "Plan", "Plan")}
             value={form().plan}
             onChange={(v) => {
               const plan = data()!.plans.find((p) => p.key === v);
@@ -297,26 +359,28 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
             }))}
           />
           <Picker
-            label="Forma de pagamento"
+            label={tr("Forma de pagamento", "Payment method", "Forma de pago")}
             value={form().provider}
             onChange={(v) => setForm({ ...form(), provider: v })}
             options={[
               {
                 value: "pix",
-                label: `Pix${data()!.providers.pix ? "" : " (não configurado)"}`,
+                label: `Pix${data()!.providers.pix ? "" : ` (${tr("não configurado", "not configured", "no configurado")})`}`,
               },
               {
                 value: "mercadopago",
-                label: `Mercado Pago${data()!.providers.mercadopago ? "" : " (não configurado)"}`,
+                label: `Mercado Pago${data()!.providers.mercadopago ? "" : ` (${tr("não configurado", "not configured", "no configurado")})`}`,
               },
               {
                 value: "stripe",
-                label: `Stripe${data()!.providers.stripe ? "" : " (não configurado)"}`,
+                label: `Stripe${data()!.providers.stripe ? "" : ` (${tr("não configurado", "not configured", "no configurado")})`}`,
               },
             ]}
           />
           <label class="field">
-            <span>Valor a pagar agora (R$)</span>
+            <span>
+              {tr("Valor a pagar agora (R$)", "Amount to pay now (R$)", "Valor a pagar ahora (R$)")}
+            </span>
             <input
               inputMode="decimal"
               value={form().amount}
@@ -324,7 +388,7 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
             />
           </label>
           <Picker
-            label="Parcelas"
+            label={tr("Parcelas", "Installments", "Cuotas")}
             value={form().installments}
             onChange={(v) => setForm({ ...form(), installments: v })}
             options={Array.from({ length: 12 }, (_, i) => ({
@@ -333,18 +397,18 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
             }))}
           />
           <button type="button" class="btn primary" onClick={checkout}>
-            Gerar cobrança
+            {tr("Gerar cobrança", "Create charge", "Generar cobro")}
           </button>
         </div>
         <div class="table-wrap">
           <table class="table">
             <thead>
               <tr>
-                <th>Data</th>
-                <th>Provedor</th>
-                <th class="right">Valor</th>
-                <th>Parcelas</th>
-                <th>Situação</th>
+                <th>{tr("Data", "Date", "Fecha")}</th>
+                <th>{tr("Provedor", "Provider", "Proveedor")}</th>
+                <th class="right">{tr("Valor", "Amount", "Valor")}</th>
+                <th>{tr("Parcelas", "Installments", "Cuotas")}</th>
+                <th>{tr("Situação", "Status", "Situación")}</th>
                 <th />
               </tr>
             </thead>
@@ -358,30 +422,37 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
                     <td class="num">{charge.installments}x</td>
                     <td>
                       <StatusDot
-                        status={charge.status === "paid" ? "confirmado" : "agendado"}
-                        label={charge.status === "paid" ? "Paga" : "Aguardando"}
+                        status={chargeDot[charge.status] ?? "agendado"}
+                        label={statusLabel[charge.status]}
                       />
                     </td>
                     <td class="row-actions">
-                      <Show when={charge.pixCode && charge.status !== "paid"}>
+                      <Show when={charge.pixCode && charge.status === "pending"}>
                         <button
                           type="button"
                           class="link"
                           onClick={() => {
                             void navigator.clipboard.writeText(charge.pixCode);
-                            props.notify("Código Pix copiado.");
+                            props.notify(
+                              tr("Código Pix copiado.", "Pix code copied.", "Código Pix copiado."),
+                            );
                           }}
                         >
-                          Copiar Pix
+                          {tr("Copiar Pix", "Copy Pix", "Copiar Pix")}
                         </button>
                         <button type="button" class="link" onClick={() => confirmPix(charge.id)}>
-                          Confirmar pagamento
+                          {tr("Confirmar pagamento", "Confirm payment", "Confirmar pago")}
                         </button>
                       </Show>
-                      <Show when={charge.checkoutUrl && charge.status !== "paid"}>
+                      <Show when={charge.checkoutUrl && charge.status === "pending"}>
                         <a class="link" href={charge.checkoutUrl} target="_blank" rel="noreferrer">
-                          Abrir checkout
+                          {tr("Abrir checkout", "Open checkout", "Abrir checkout")}
                         </a>
+                      </Show>
+                      <Show when={charge.status === "pending"}>
+                        <button type="button" class="link danger" onClick={() => setCancelCharge(charge)}>
+                          {tr("Cancelar cobrança", "Cancel charge", "Cancelar cobro")}
+                        </button>
                       </Show>
                     </td>
                   </tr>
@@ -390,6 +461,25 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
             </tbody>
           </table>
         </div>
+        <Show when={!data()!.charges.length}>
+          <p class="empty">
+            {tr("Nenhuma cobrança gerada ainda.", "No charges created yet.", "Aún no hay cobros generados.")}
+          </p>
+        </Show>
+      </Show>
+      <Show when={cancelCharge()}>
+        <ConfirmModal
+          heading={tr("Cancelar cobrança", "Cancel charge", "Cancelar cobro")}
+          message={tr(
+            "A cobrança deixa de valer e não pode mais ser paga nem confirmada. Dá para gerar outra em seguida.",
+            "The charge stops being valid and can no longer be paid or confirmed. A new one can be created right after.",
+            "El cobro deja de valer y ya no se puede pagar ni confirmar. Se puede generar otro enseguida.",
+          )}
+          confirmLabel={tr("Cancelar cobrança", "Cancel charge", "Cancelar cobro")}
+          danger
+          onConfirm={cancelPending}
+          onClose={() => setCancelCharge(null)}
+        />
       </Show>
     </section>
   );

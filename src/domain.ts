@@ -58,7 +58,8 @@ export function hasConflict(candidate: Slot, existing: Slot[]): Slot | undefined
 }
 export const APPOINTMENT_STATUSES = ["agendado", "confirmado", "atendido", "faltou", "cancelado"] as const;
 
-export function billBalance(amountCents: number, paidCents: number, glossedCents: number) {
+export function billBalance(amountCents: number, paidCents: number, glossedCents: number, canceledAt = "") {
+  if (canceledAt) return 0;
   return Math.max(0, amountCents - paidCents - glossedCents);
 }
 export function billStatus(
@@ -67,7 +68,9 @@ export function billStatus(
   glossedCents: number,
   dueDate: string,
   today: string,
+  canceledAt = "",
 ): string {
+  if (canceledAt) return "cancelada";
   if (billBalance(amountCents, paidCents, glossedCents) === 0)
     return glossedCents > 0 && paidCents === 0 ? "glosada" : "recebida";
   if (glossedCents > 0) return "glosa_parcial";

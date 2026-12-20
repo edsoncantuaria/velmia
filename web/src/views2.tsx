@@ -1,5 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { api, brl, fmtDay, parseMoney, post, put } from "./api";
+import { tr } from "./lang";
 import type { Data, Notify } from "./types";
 import { Avatar, Info, Modal, Picker } from "./ui";
 
@@ -23,11 +24,25 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
   const attach = (file: File | undefined) => {
     if (!file) return;
     if (!["application/pdf", "image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      props.notify("Anexo aceito em PDF, PNG, JPEG ou WebP.", true);
+      props.notify(
+        tr(
+          "Anexo aceito em PDF, PNG, JPEG ou WebP.",
+          "Attachments accepted as PDF, PNG, JPEG or WebP.",
+          "Adjunto aceptado en PDF, PNG, JPEG o WebP.",
+        ),
+        true,
+      );
       return;
     }
     if (file.size > 2_000_000) {
-      props.notify("O anexo precisa ter no máximo 2 MB.", true);
+      props.notify(
+        tr(
+          "O anexo precisa ter no máximo 2 MB.",
+          "The attachment must be 2 MB or smaller.",
+          "El adjunto debe pesar como máximo 2 MB.",
+        ),
+        true,
+      );
       return;
     }
     const reader = new FileReader();
@@ -44,7 +59,13 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
     try {
       await post("/api/records", form());
       setOpen(false);
-      props.notify("Evolução registrada no prontuário.");
+      props.notify(
+        tr(
+          "Evolução registrada no prontuário.",
+          "Note added to the record.",
+          "Evolución registrada en la historia clínica.",
+        ),
+      );
       await props.reload();
     } catch (e) {
       props.notify((e as Error).message, true);
@@ -66,18 +87,24 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
     <section>
       <div class="toolbar">
         <Picker
-          label="Paciente do prontuário"
+          label={tr("Paciente do prontuário", "Record patient", "Paciente de la historia")}
           value={patientId()}
           onChange={setPatientId}
           options={[
-            { value: "", label: "Todos os pacientes" },
+            { value: "", label: tr("Todos os pacientes", "All patients", "Todos los pacientes") },
             ...props.data.patients.map((p) => ({ value: p.id, label: p.name })),
           ]}
         />
-        <Info text="Cada evolução fica ligada ao paciente, ao profissional e, quando selecionada, à consulta do dia." />
+        <Info
+          text={tr(
+            "Cada evolução fica ligada ao paciente, ao profissional e, quando selecionada, à consulta do dia.",
+            "Each note is linked to the patient, the professional and, when selected, the day's visit.",
+            "Cada evolución queda ligada al paciente, al profesional y, si se elige, a la consulta del día.",
+          )}
+        />
         <span class="spacer" />
         <button type="button" class="btn primary" onClick={start}>
-          Registrar evolução
+          {tr("Registrar evolução", "Add note", "Registrar evolución")}
         </button>
       </div>
       <div class="record-list">
@@ -96,32 +123,43 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
                 </span>
                 <Show when={record.attachmentName}>
                   <button type="button" class="link" onClick={() => download(record.id)}>
-                    Anexo: {record.attachmentName}
+                    {tr("Anexo", "Attachment", "Adjunto")}: {record.attachmentName}
                   </button>
                 </Show>
               </header>
               <p>{record.evolution}</p>
               <Show when={record.proceduresDone}>
-                <p class="muted">Procedimentos: {record.proceduresDone}</p>
+                <p class="muted">
+                  {tr("Procedimentos", "Procedures", "Procedimientos")}: {record.proceduresDone}
+                </p>
               </Show>
             </article>
           )}
         </For>
         <Show when={!filtered().length}>
-          <p class="empty">Nenhuma evolução registrada ainda.</p>
+          <p class="empty">
+            {tr(
+              "Nenhuma evolução registrada ainda.",
+              "No notes recorded yet.",
+              "Aún no hay evoluciones registradas.",
+            )}
+          </p>
         </Show>
       </div>
       <Show when={open()}>
-        <Modal heading="Registrar evolução" onClose={() => setOpen(false)}>
+        <Modal
+          heading={tr("Registrar evolução", "Add note", "Registrar evolución")}
+          onClose={() => setOpen(false)}
+        >
           <div class="form-grid">
             <Picker
-              label="Paciente"
+              label={tr("Paciente", "Patient", "Paciente")}
               value={form().patientId}
               onChange={set("patientId")}
               options={props.data.patients.map((p) => ({ value: p.id, label: p.name }))}
             />
             <Picker
-              label="Profissional"
+              label={tr("Profissional", "Professional", "Profesional")}
               value={form().professionalId}
               onChange={set("professionalId")}
               options={props.data.professionals.map((p) => ({
@@ -130,11 +168,11 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
               }))}
             />
             <Picker
-              label="Consulta ligada"
+              label={tr("Consulta ligada", "Linked visit", "Consulta vinculada")}
               value={form().appointmentId}
               onChange={set("appointmentId")}
               options={[
-                { value: "", label: "Sem consulta ligada" },
+                { value: "", label: tr("Sem consulta ligada", "No linked visit", "Sin consulta vinculada") },
                 ...props.data.appointments
                   .filter((a) => a.patientId === form().patientId)
                   .map((a) => ({
@@ -144,16 +182,22 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
               ]}
             />
             <label class="field wide">
-              <span>Evolução</span>
+              <span>{tr("Evolução", "Clinical note", "Evolución")}</span>
               <textarea
                 rows={5}
                 value={form().evolution}
                 onInput={(e) => set("evolution")(e.currentTarget.value)}
-                placeholder="Observações, orientações, retorno solicitado…"
+                placeholder={tr(
+                  "Observações, orientações, retorno solicitado…",
+                  "Observations, guidance, follow-up requested…",
+                  "Observaciones, indicaciones, control solicitado…",
+                )}
               />
             </label>
             <label class="field wide">
-              <span>Procedimentos realizados</span>
+              <span>
+                {tr("Procedimentos realizados", "Procedures performed", "Procedimientos realizados")}
+              </span>
               <textarea
                 rows={2}
                 value={form().proceduresDone}
@@ -161,10 +205,18 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
               />
             </label>
             <div class="field wide">
-              <span>Anexo (exame, imagem, PDF)</span>
+              <span>
+                {tr(
+                  "Anexo (exame, imagem, PDF)",
+                  "Attachment (exam, image, PDF)",
+                  "Adjunto (examen, imagen, PDF)",
+                )}
+              </span>
               <div class="photo-field">
                 <button type="button" class="btn ghost" onClick={() => fileInput?.click()}>
-                  {form().attachmentName ? "Trocar anexo" : "Escolher anexo"}
+                  {form().attachmentName
+                    ? tr("Trocar anexo", "Replace attachment", "Cambiar adjunto")
+                    : tr("Escolher anexo", "Choose attachment", "Elegir adjunto")}
                 </button>
                 <Show when={form().attachmentName}>
                   <span>{form().attachmentName}</span>
@@ -173,14 +225,14 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
                     class="btn ghost danger"
                     onClick={() => setForm({ ...form(), attachmentName: "", attachmentData: "" })}
                   >
-                    Remover
+                    {tr("Remover", "Remove", "Quitar")}
                   </button>
                 </Show>
                 <input
                   ref={fileInput}
                   type="file"
                   hidden
-                  aria-label="Anexo do prontuário"
+                  aria-label={tr("Anexo do prontuário", "Record attachment", "Adjunto de la historia")}
                   accept="application/pdf,image/png,image/jpeg,image/webp"
                   onChange={(e) => attach(e.currentTarget.files?.[0])}
                 />
@@ -189,10 +241,10 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
           </div>
           <div class="modal-actions">
             <button type="button" class="btn ghost" onClick={() => setOpen(false)}>
-              Cancelar
+              {tr("Cancelar", "Cancel", "Cancelar")}
             </button>
             <button type="button" class="btn primary" onClick={save}>
-              Salvar
+              {tr("Salvar", "Save", "Guardar")}
             </button>
           </div>
         </Modal>
@@ -230,9 +282,9 @@ export function Insurances(props: { data: Data; reload: () => Promise<void>; not
         <table class="table">
           <thead>
             <tr>
-              <th>Convênio</th>
-              <th>Registro ANS</th>
-              <th>Prazo de pagamento</th>
+              <th>{tr("Convênio", "Insurer", "Convenio")}</th>
+              <th>{tr("Registro ANS", "ANS registry", "Registro ANS")}</th>
+              <th>{tr("Prazo de pagamento", "Payment term", "Plazo de pago")}</th>
             </tr>
           </thead>
           <tbody>
@@ -241,7 +293,9 @@ export function Insurances(props: { data: Data; reload: () => Promise<void>; not
                 <tr>
                   <td>{ins.name}</td>
                   <td class="num">{ins.ansCode || "—"}</td>
-                  <td class="num">{ins.paymentDays} dias</td>
+                  <td class="num">
+                    {ins.paymentDays} {tr("dias", "days", "días")}
+                  </td>
                 </tr>
               )}
             </For>
@@ -250,21 +304,21 @@ export function Insurances(props: { data: Data; reload: () => Promise<void>; not
       </div>
       <div class="toolbar">
         <label class="field">
-          <span>Nome do convênio</span>
+          <span>{tr("Nome do convênio", "Insurer name", "Nombre del convenio")}</span>
           <input
             value={insurance().name}
             onInput={(e) => setInsurance({ ...insurance(), name: e.currentTarget.value })}
           />
         </label>
         <label class="field">
-          <span>Registro ANS</span>
+          <span>{tr("Registro ANS", "ANS registry", "Registro ANS")}</span>
           <input
             value={insurance().ansCode}
             onInput={(e) => setInsurance({ ...insurance(), ansCode: e.currentTarget.value })}
           />
         </label>
         <label class="field">
-          <span>Prazo (dias)</span>
+          <span>{tr("Prazo (dias)", "Term (days)", "Plazo (días)")}</span>
           <input
             inputMode="numeric"
             value={insurance().paymentDays}
@@ -286,24 +340,30 @@ export function Insurances(props: { data: Data; reload: () => Promise<void>; not
                   ...insurance(),
                   paymentDays: Number(insurance().paymentDays) || 30,
                 }),
-              "Convênio cadastrado.",
+              tr("Convênio cadastrado.", "Insurer added.", "Convenio registrado."),
             )
           }
         >
-          Cadastrar convênio
+          {tr("Cadastrar convênio", "Add insurer", "Registrar convenio")}
         </button>
       </div>
       <h2 class="section-title">
-        Tabela de procedimentos
-        <Info text="O valor particular vale quando não há preço do convênio. A guia nasce com o preço da tabela do convênio do paciente." />
+        {tr("Tabela de procedimentos", "Procedure table", "Tabla de procedimientos")}
+        <Info
+          text={tr(
+            "O valor particular vale quando não há preço do convênio. A guia nasce com o preço da tabela do convênio do paciente.",
+            "The self-pay price applies when the insurer has no price. The claim uses the price from the patient's insurer table.",
+            "El valor particular rige si el convenio no tiene precio. La guía nace con el precio de la tabla del convenio del paciente.",
+          )}
+        />
       </h2>
       <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>Código</th>
-              <th>Procedimento</th>
-              <th class="right">Particular</th>
+              <th>{tr("Código", "Code", "Código")}</th>
+              <th>{tr("Procedimento", "Procedure", "Procedimiento")}</th>
+              <th class="right">{tr("Particular", "Self-pay", "Particular")}</th>
               <For each={props.data.insurances}>{(ins) => <th class="right">{ins.name}</th>}</For>
             </tr>
           </thead>
@@ -329,7 +389,7 @@ export function Insurances(props: { data: Data; reload: () => Promise<void>; not
       </div>
       <div class="toolbar">
         <label class="field">
-          <span>Código</span>
+          <span>{tr("Código", "Code", "Código")}</span>
           <input
             value={procedure().code}
             onInput={(e) => setProcedure({ ...procedure(), code: e.currentTarget.value })}
@@ -337,14 +397,14 @@ export function Insurances(props: { data: Data; reload: () => Promise<void>; not
           />
         </label>
         <label class="field grow">
-          <span>Procedimento</span>
+          <span>{tr("Procedimento", "Procedure", "Procedimiento")}</span>
           <input
             value={procedure().name}
             onInput={(e) => setProcedure({ ...procedure(), name: e.currentTarget.value })}
           />
         </label>
         <label class="field">
-          <span>Valor particular (R$)</span>
+          <span>{tr("Valor particular (R$)", "Self-pay price (R$)", "Valor particular (R$)")}</span>
           <input
             inputMode="decimal"
             value={procedure().price}
@@ -363,28 +423,28 @@ export function Insurances(props: { data: Data; reload: () => Promise<void>; not
                   name: procedure().name,
                   basePriceCents: parseMoney(procedure().price),
                 }),
-              "Procedimento cadastrado.",
+              tr("Procedimento cadastrado.", "Procedure added.", "Procedimiento registrado."),
             )
           }
         >
-          Cadastrar
+          {tr("Cadastrar", "Add", "Registrar")}
         </button>
       </div>
       <div class="toolbar">
         <Picker
-          label="Convênio do preço"
+          label={tr("Convênio do preço", "Price insurer", "Convenio del precio")}
           value={priceForm().insuranceId}
           onChange={(v) => setPriceForm({ ...priceForm(), insuranceId: v })}
           options={props.data.insurances.map((i) => ({ value: i.id, label: i.name }))}
         />
         <Picker
-          label="Procedimento do preço"
+          label={tr("Procedimento do preço", "Price procedure", "Procedimiento del precio")}
           value={priceForm().procedureId}
           onChange={(v) => setPriceForm({ ...priceForm(), procedureId: v })}
           options={props.data.procedures.map((p) => ({ value: p.id, label: p.name }))}
         />
         <label class="field">
-          <span>Preço do convênio (R$)</span>
+          <span>{tr("Preço do convênio (R$)", "Insurer price (R$)", "Precio del convenio (R$)")}</span>
           <input
             inputMode="decimal"
             value={priceForm().price}
@@ -403,11 +463,11 @@ export function Insurances(props: { data: Data; reload: () => Promise<void>; not
                   procedureId: priceForm().procedureId || props.data.procedures[0]?.id,
                   priceCents: parseMoney(priceForm().price),
                 }),
-              "Preço da tabela salvo.",
+              tr("Preço da tabela salvo.", "Table price saved.", "Precio de la tabla guardado."),
             )
           }
         >
-          Salvar preço
+          {tr("Salvar preço", "Save price", "Guardar precio")}
         </button>
       </div>
     </section>

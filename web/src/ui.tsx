@@ -7,6 +7,7 @@ import InfoIcon from "lucide-solid/icons/info";
 import Ellipsis from "lucide-solid/icons/ellipsis";
 import X from "lucide-solid/icons/x";
 import { fmtDay } from "./api";
+import { locale, tr } from "./lang";
 
 /** Chevron de estado: gira 180° com a transição do CSS (.state-chevron), sem biblioteca de morph. */
 export function StateChevron(props: { open: boolean; class?: string }) {
@@ -36,7 +37,7 @@ export function Info(props: { text: string }) {
       <button
         type="button"
         class="info-btn"
-        aria-label="Explicação"
+        aria-label={tr("Explicação", "Explanation", "Explicación")}
         aria-expanded={open()}
         onClick={() => setOpen(!open())}
       >
@@ -64,7 +65,9 @@ export function Picker(props: {
 }) {
   const [open, setOpen] = createSignal(false);
   const current = () =>
-    props.options.find((o) => o.value === props.value)?.label ?? props.placeholder ?? "Escolha";
+    props.options.find((o) => o.value === props.value)?.label ??
+    props.placeholder ??
+    tr("Escolha", "Choose", "Elija");
   return (
     <label class="field">
       <span>{props.label}</span>
@@ -123,7 +126,7 @@ export function DateField(props: { label: string; value: string; onChange: (v: s
   };
   const iso = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const monthName = () => cursor().toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  const monthName = () => cursor().toLocaleDateString(locale(), { month: "long", year: "numeric" });
   const move = (delta: number) => {
     const d = new Date(cursor());
     d.setMonth(d.getMonth() + delta);
@@ -143,22 +146,30 @@ export function DateField(props: { label: string; value: string; onChange: (v: s
             setOpen(!open());
           }}
         >
-          <span>{props.value ? fmtDay(props.value) : "Escolha o dia"}</span>
+          <span>{props.value ? fmtDay(props.value) : tr("Escolha o dia", "Pick a day", "Elija el día")}</span>
           <StateChevron open={open()} />
         </button>
         <Show when={open()}>
           <span class="calendar" role="dialog" aria-label={props.label}>
             <span class="calendar-head">
-              <button type="button" aria-label="Mês anterior" onClick={() => move(-1)}>
+              <button
+                type="button"
+                aria-label={tr("Mês anterior", "Previous month", "Mes anterior")}
+                onClick={() => move(-1)}
+              >
                 <ChevronLeft size={16} aria-hidden="true" />
               </button>
               <strong>{monthName()}</strong>
-              <button type="button" aria-label="Próximo mês" onClick={() => move(1)}>
+              <button
+                type="button"
+                aria-label={tr("Próximo mês", "Next month", "Mes siguiente")}
+                onClick={() => move(1)}
+              >
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
             </span>
             <span class="calendar-grid">
-              <For each={["D", "S", "T", "Q", "Q", "S", "S"]}>{(d) => <em>{d}</em>}</For>
+              <For each={tr("DSTQQSS", "SMTWTFS", "DLMXJVS").split("")}>{(d) => <em>{d}</em>}</For>
               <For each={days()}>
                 {(d) => (
                   <button
@@ -191,11 +202,23 @@ export function PhotoField(props: {
   const pick = (file: File | undefined) => {
     if (!file) return;
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      props.onError("Foto aceita em PNG, JPEG ou WebP.");
+      props.onError(
+        tr(
+          "Foto aceita em PNG, JPEG ou WebP.",
+          "Photos accepted as PNG, JPEG or WebP.",
+          "Foto aceptada en PNG, JPEG o WebP.",
+        ),
+      );
       return;
     }
     if (file.size > 1_000_000) {
-      props.onError("A foto precisa ter no máximo 1 MB.");
+      props.onError(
+        tr(
+          "A foto precisa ter no máximo 1 MB.",
+          "The photo must be 1 MB or smaller.",
+          "La foto debe pesar como máximo 1 MB.",
+        ),
+      );
       return;
     }
     const reader = new FileReader();
@@ -214,14 +237,16 @@ export function PhotoField(props: {
             </span>
           }
         >
-          <img class="avatar" src={props.value} alt="Foto escolhida" />
+          <img class="avatar" src={props.value} alt={tr("Foto escolhida", "Chosen photo", "Foto elegida")} />
         </Show>
         <button type="button" class="btn ghost" onClick={() => input?.click()}>
-          {props.value ? "Trocar foto" : "Escolher foto"}
+          {props.value
+            ? tr("Trocar foto", "Replace photo", "Cambiar foto")
+            : tr("Escolher foto", "Choose photo", "Elegir foto")}
         </button>
         <Show when={props.value}>
           <button type="button" class="btn ghost danger" onClick={() => props.onChange("")}>
-            Remover
+            {tr("Remover", "Remove", "Quitar")}
           </button>
         </Show>
         <input
@@ -260,25 +285,68 @@ export function Avatar(props: { photo: string; name: string }) {
   );
 }
 
-export function Modal(props: { heading: string; onClose: () => void; children: JSX.Element }) {
+export function Modal(props: {
+  heading: string;
+  onClose: () => void;
+  children: JSX.Element;
+  role?: "dialog" | "alertdialog";
+}) {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape") props.onClose();
+  };
+  document.addEventListener("keydown", onKey);
+  onCleanup(() => document.removeEventListener("keydown", onKey));
   return (
     <div class="overlay" role="presentation" onClick={props.onClose}>
       <div
         class="modal"
-        role="dialog"
+        role={props.role ?? "dialog"}
         aria-modal="true"
         aria-label={props.heading}
         onClick={(e) => e.stopPropagation()}
       >
         <div class="modal-head">
           <h2>{props.heading}</h2>
-          <button type="button" class="icon-btn" aria-label="Fechar" onClick={props.onClose}>
+          <button
+            type="button"
+            class="icon-btn"
+            aria-label={tr("Fechar", "Close", "Cerrar")}
+            onClick={props.onClose}
+          >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
         {props.children}
       </div>
     </div>
+  );
+}
+
+/** Confirmação no visual do sistema (nunca confirm() nativo): diz o que acontece e separa o tom de perigo. */
+export function ConfirmModal(props: {
+  heading: string;
+  message: string;
+  confirmLabel: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal heading={props.heading} onClose={props.onClose} role="alertdialog">
+      <p class="confirm-text">{props.message}</p>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" onClick={props.onClose}>
+          {tr("Voltar", "Go back", "Volver")}
+        </button>
+        <button
+          type="button"
+          class={props.danger ? "btn primary danger" : "btn primary"}
+          onClick={props.onConfirm}
+        >
+          {props.confirmLabel}
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -309,7 +377,11 @@ export function RowMenu(props: { label: string; items: RowMenuItem[] }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
-    const onScroll = () => setOpen(false);
+    // O scroll que o próprio toque provoca (alinhar a tabela ao botão) não deve fechar o menu recém-aberto.
+    const openedAt = performance.now();
+    const onScroll = () => {
+      if (performance.now() - openedAt > 250) setOpen(false);
+    };
     document.addEventListener("click", onDocClick);
     document.addEventListener("keydown", onKey);
     window.addEventListener("scroll", onScroll, true);

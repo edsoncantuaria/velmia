@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { z } from "zod";
-import { money, str, type Context } from "./context.js";
+import { money, str, type Context, type SessionUser } from "./context.js";
 import { planOf } from "./domain.js";
 import { HttpError, id, nowIso, validatePhoto } from "./util.js";
 
@@ -103,9 +103,8 @@ export function registerCadastros(app: Hono, ctx: Context) {
     photo: z.string().max(1_500_000).default(""),
     active: z.boolean().default(true),
   });
-  app.post("/api/professionals", async (c) => {
-    const me = auth(c);
-    const input = await body(c, professionalSchema);
+  /** Profissional ativo conta no limite do plano, ao cadastrar e ao reativar. */
+  const assertProfessionalSlot = (me: SessionUser) => {
     const count = db.get<{ n: number }>(
       "SELECT COUNT(*) AS n FROM professionals WHERE clinic_id = ? AND active = 1",
       me.clinicId,
@@ -115,6 +114,11 @@ export function registerCadastros(app: Hono, ctx: Context) {
         402,
         `O plano ${planOf(me.plan).name} tem até ${planOf(me.plan).maxProfessionals} profissionais ativos. Suba de plano para cadastrar mais.`,
       );
+  };
+  app.post("/api/professionals", async (c) => {
+    const me = auth(c);
+    const input = await body(c, professionalSchema);
+    if (input.active) assertProfessionalSlot(me);
     const profId = id("pro");
     db.run(
       `INSERT INTO professionals (id, clinic_id, name, specialty, council, email, phone, photo, active, created_at)
@@ -136,6 +140,11 @@ export function registerCadastros(app: Hono, ctx: Context) {
     const me = auth(c);
     own("professionals", param(c), me.clinicId);
     const input = await body(c, professionalSchema);
+    const wasActive = db.get<{ active: number }>(
+      "SELECT active FROM professionals WHERE id = ?",
+      param(c),
+    )!.active;
+    if (input.active && !wasActive) assertProfessionalSlot(me);
     db.run(
       `UPDATE professionals SET name=?, specialty=?, council=?, email=?, phone=?, photo=?, active=? WHERE id=?`,
       input.name,

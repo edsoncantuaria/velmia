@@ -3,6 +3,7 @@ import CalendarPlus from "lucide-solid/icons/calendar-plus";
 import ChevronLeft from "lucide-solid/icons/chevron-left";
 import ChevronRight from "lucide-solid/icons/chevron-right";
 import { post, put, todayLocal } from "./api";
+import { locale, tr } from "./lang";
 import type { Appointment, Data, Notify } from "./types";
 import { Info } from "./ui";
 import { DayGrid, DayList, type GridColumn, type SlotClick } from "./agenda-grid";
@@ -87,10 +88,14 @@ export function Agenda(props: {
       if (current?.id) await put(`/api/appointments/${current.id}`, payload);
       else await post("/api/appointments", payload);
       setEditing(null);
-      props.notify("Consulta salva na agenda.", false, {
-        label: "Agendar outra consulta",
-        run: () => open(),
-      });
+      props.notify(
+        tr("Consulta salva na agenda.", "Visit saved to the schedule.", "Consulta guardada en la agenda."),
+        false,
+        {
+          label: tr("Agendar outra consulta", "Book another visit", "Agendar otra consulta"),
+          run: () => open(),
+        },
+      );
       await props.reload();
     } catch (e) {
       props.notify((e as Error).message, true);
@@ -99,7 +104,13 @@ export function Agenda(props: {
   const remind = async () => {
     try {
       await post(`/api/appointments/${editing()!.id}/remind`, {});
-      props.notify("Lembrete enviado ao paciente.");
+      props.notify(
+        tr(
+          "Lembrete enviado ao paciente.",
+          "Reminder sent to the patient.",
+          "Recordatorio enviado al paciente.",
+        ),
+      );
       await props.reload();
     } catch (e) {
       props.notify((e as Error).message, true);
@@ -151,13 +162,13 @@ export function Agenda(props: {
   const countOf = (status: string) => filtered().filter((a) => a.status === status).length;
   const fitIns = () => filtered().filter((a) => a.fitIn).length;
   const monthLabel = () => {
-    const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" })
+    const label = new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric" })
       .format(new Date(`${props.day}T12:00:00`))
       .replace(" de ", " ");
     return label.charAt(0).toUpperCase() + label.slice(1);
   };
   const weekday = (d: Date) =>
-    new Intl.DateTimeFormat("pt-BR", { weekday: "short" }).format(d).replace(".", "");
+    new Intl.DateTimeFormat(locale(), { weekday: "short" }).format(d).replace(".", "");
 
   return (
     <section class="agenda-page">
@@ -166,7 +177,7 @@ export function Agenda(props: {
           <button
             type="button"
             class="week-step"
-            aria-label="Semana anterior"
+            aria-label={tr("Semana anterior", "Previous week", "Semana anterior")}
             onClick={() => props.setDay(shiftDays(props.day, -7))}
           >
             <ChevronLeft size={16} aria-hidden="true" />
@@ -188,7 +199,7 @@ export function Agenda(props: {
           <button
             type="button"
             class="week-step"
-            aria-label="Próxima semana"
+            aria-label={tr("Próxima semana", "Next week", "Semana siguiente")}
             onClick={() => props.setDay(shiftDays(props.day, 7))}
           >
             <ChevronRight size={16} aria-hidden="true" />
@@ -197,11 +208,11 @@ export function Agenda(props: {
         </div>
         <div class="agenda-actions">
           <button type="button" class="btn ghost" onClick={() => props.setDay(todayLocal())}>
-            Hoje
+            {tr("Hoje", "Today", "Hoy")}
           </button>
           <button type="button" class="btn primary agenda-cta" onClick={() => open()}>
             <CalendarPlus size={16} aria-hidden="true" />
-            Agendar consulta
+            {tr("Agendar consulta", "Book visit", "Agendar consulta")}
           </button>
         </div>
       </div>
@@ -209,21 +220,21 @@ export function Agenda(props: {
         <input
           type="search"
           class="search"
-          placeholder="Buscar paciente"
-          aria-label="Buscar paciente"
+          placeholder={tr("Buscar paciente", "Search patient", "Buscar paciente")}
+          aria-label={tr("Buscar paciente", "Search patient", "Buscar paciente")}
           value={query()}
           onInput={(e) => setQuery(e.currentTarget.value)}
         />
-        <div class="segmented" role="group" aria-label="Agrupar por">
+        <div class="segmented" role="group" aria-label={tr("Agrupar por", "Group by", "Agrupar por")}>
           <button
             type="button"
             aria-pressed={groupBy() === "professional"}
             onClick={() => setGroupBy("professional")}
           >
-            Profissionais
+            {tr("Profissionais", "Professionals", "Profesionales")}
           </button>
           <button type="button" aria-pressed={groupBy() === "room"} onClick={() => setGroupBy("room")}>
-            Salas
+            {tr("Salas", "Rooms", "Salas")}
           </button>
         </div>
         <button
@@ -232,7 +243,7 @@ export function Agenda(props: {
           aria-pressed={profFilter() === "all"}
           onClick={() => setProfFilter("all")}
         >
-          Todos · {props.data.appointments.length}
+          {tr("Todos", "All", "Todos")} · {props.data.appointments.length}
         </button>
         <For each={activeProfs()}>
           {(prof) => (
@@ -246,13 +257,27 @@ export function Agenda(props: {
             </button>
           )}
         </For>
-        <Info text="Conflito de horário do mesmo profissional ou da mesma sala é travado. Encaixe é a exceção marcada de propósito." />
+        <Info
+          text={tr(
+            "Conflito de horário do mesmo profissional ou da mesma sala é travado. Encaixe é a exceção marcada de propósito.",
+            "A time clash for the same professional or room is blocked. A fit-in is the exception, marked on purpose.",
+            "El choque de horario del mismo profesional o sala se bloquea. El encaje es la excepción marcada a propósito.",
+          )}
+        />
       </div>
       <Show
         when={props.data.professionals.length}
-        fallback={<p class="empty">Cadastre um profissional em Equipe e salas para montar a agenda.</p>}
+        fallback={
+          <p class="empty">
+            {tr(
+              "Cadastre um profissional em Equipe e salas para montar a agenda.",
+              "Add a professional under Team and rooms to build the schedule.",
+              "Registre un profesional en Equipo y salas para armar la agenda.",
+            )}
+          </p>
+        }
       >
-        <ul class="legend" aria-label="Estados do dia">
+        <ul class="legend" aria-label={tr("Estados do dia", "Day status", "Estados del día")}>
           <For each={APPOINTMENT_STATES}>
             {(status) => (
               <li class={`state-${status}${countOf(status) === 0 ? " zero" : ""}`}>
@@ -264,15 +289,15 @@ export function Agenda(props: {
           </For>
           <li class={`state-fitin${fitIns() === 0 ? " zero" : ""}`}>
             <span class="legend-fitin" aria-hidden="true" />
-            <span>Encaixe</span>
+            <span>{tr("Encaixe", "Fit-in", "Encaje")}</span>
             <strong class="num">{fitIns()}</strong>
           </li>
         </ul>
         <Show when={filtered().length === 0}>
           <div class="empty empty-day">
-            <p>Nenhuma consulta neste dia.</p>
+            <p>{tr("Nenhuma consulta neste dia.", "No visits on this day.", "Ninguna consulta este día.")}</p>
             <button type="button" class="btn primary" onClick={() => open()}>
-              Agendar consulta
+              {tr("Agendar consulta", "Book visit", "Agendar consulta")}
             </button>
           </div>
         </Show>

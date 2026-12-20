@@ -1,5 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { fmtDay, post, put } from "./api";
+import { tr } from "./lang";
 import type { Data, Notify, Patient, Professional } from "./types";
 import { Avatar, DateField, Info, Modal, PhotoField, Picker, RowMenu, StatusDot } from "./ui";
 
@@ -28,7 +29,7 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
       if (current?.id) await put(`/api/patients/${current.id}`, form());
       else await post("/api/patients", form());
       setEditing(null);
-      props.notify("Paciente salvo.");
+      props.notify(tr("Paciente salvo.", "Patient saved.", "Paciente guardado."));
       await props.reload();
     } catch (e) {
       props.notify((e as Error).message, true);
@@ -40,26 +41,26 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
     <section>
       <div class="toolbar">
         <label class="field grow">
-          <span>Buscar paciente</span>
+          <span>{tr("Buscar paciente", "Search patient", "Buscar paciente")}</span>
           <input
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
-            placeholder="Nome do paciente"
+            placeholder={tr("Nome do paciente", "Patient name", "Nombre del paciente")}
           />
         </label>
         <button type="button" class="btn primary" onClick={() => open()}>
-          Cadastrar paciente
+          {tr("Cadastrar paciente", "Add patient", "Registrar paciente")}
         </button>
       </div>
       <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>Paciente</th>
-              <th>Convênio</th>
-              <th>Carteirinha</th>
-              <th>Telefone</th>
-              <th>Nascimento</th>
+              <th>{tr("Paciente", "Patient", "Paciente")}</th>
+              <th>{tr("Convênio", "Insurer", "Convenio")}</th>
+              <th>{tr("Carteirinha", "Member card", "Carné")}</th>
+              <th>{tr("Telefone", "Phone", "Teléfono")}</th>
+              <th>{tr("Nascimento", "Birth date", "Nacimiento")}</th>
               <th />
             </tr>
           </thead>
@@ -82,8 +83,8 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
                   <td class="num">{fmtDay(patient.birthDate)}</td>
                   <td class="row-actions">
                     <RowMenu
-                      label={`Ações de ${patient.name}`}
-                      items={[{ label: "Editar", onClick: () => open(patient) }]}
+                      label={`${tr("Ações de", "Actions for", "Acciones de")} ${patient.name}`}
+                      items={[{ label: tr("Editar", "Edit", "Editar"), onClick: () => open(patient) }]}
                     />
                   </td>
                 </tr>
@@ -94,65 +95,80 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
       </div>
       <Show when={!filtered().length}>
         <div class="empty">
-          <p>{query().trim() ? "Nenhum paciente encontrado." : "Nenhum paciente aqui ainda."}</p>
+          <p>
+            {query().trim()
+              ? tr("Nenhum paciente encontrado.", "No patients found.", "Ningún paciente encontrado.")
+              : tr("Nenhum paciente aqui ainda.", "No patients here yet.", "Aún no hay pacientes.")}
+          </p>
           <button type="button" class="btn primary" onClick={() => open()}>
-            Cadastrar paciente
+            {tr("Cadastrar paciente", "Add patient", "Registrar paciente")}
           </button>
         </div>
       </Show>
       <Show when={editing()}>
-        <Modal heading={editing()?.id ? "Paciente" : "Cadastrar paciente"} onClose={() => setEditing(null)}>
+        <Modal
+          heading={
+            editing()?.id
+              ? tr("Paciente", "Patient", "Paciente")
+              : tr("Cadastrar paciente", "Add patient", "Registrar paciente")
+          }
+          onClose={() => setEditing(null)}
+        >
           <div class="form-grid">
             <PhotoField
-              label="Foto do paciente"
+              label={tr("Foto do paciente", "Patient photo", "Foto del paciente")}
               value={form().photo}
               onChange={set("photo")}
               onError={(m) => props.notify(m, true)}
             />
             <label class="field">
-              <span>Nome completo</span>
+              <span>{tr("Nome completo", "Full name", "Nombre completo")}</span>
               <input value={form().name} onInput={(e) => set("name")(e.currentTarget.value)} />
             </label>
             <label class="field">
-              <span>CPF</span>
+              <span>{tr("CPF", "Tax ID (CPF)", "CPF")}</span>
               <input value={form().document} onInput={(e) => set("document")(e.currentTarget.value)} />
             </label>
-            <DateField label="Nascimento" value={form().birthDate} onChange={set("birthDate")} />
+            <DateField
+              label={tr("Nascimento", "Birth date", "Nacimiento")}
+              value={form().birthDate}
+              onChange={set("birthDate")}
+            />
             <label class="field">
-              <span>Telefone</span>
+              <span>{tr("Telefone", "Phone", "Teléfono")}</span>
               <input value={form().phone} onInput={(e) => set("phone")(e.currentTarget.value)} />
             </label>
             <label class="field">
-              <span>E-mail para lembrete</span>
+              <span>{tr("E-mail para lembrete", "Reminder email", "Correo para recordatorio")}</span>
               <input type="email" value={form().email} onInput={(e) => set("email")(e.currentTarget.value)} />
             </label>
             <Picker
-              label="Convênio"
+              label={tr("Convênio", "Insurer", "Convenio")}
               value={form().insuranceId}
               onChange={set("insuranceId")}
               options={[
-                { value: "", label: "Particular" },
+                { value: "", label: tr("Particular", "Self-pay", "Particular") },
                 ...props.data.insurances.map((i) => ({ value: i.id, label: i.name })),
               ]}
             />
             <label class="field">
-              <span>Número da carteirinha</span>
+              <span>{tr("Número da carteirinha", "Member card number", "Número de carné")}</span>
               <input
                 value={form().insuranceCard}
                 onInput={(e) => set("insuranceCard")(e.currentTarget.value)}
               />
             </label>
             <label class="field wide">
-              <span>Observações</span>
+              <span>{tr("Observações", "Notes", "Observaciones")}</span>
               <textarea rows={3} value={form().notes} onInput={(e) => set("notes")(e.currentTarget.value)} />
             </label>
           </div>
           <div class="modal-actions">
             <button type="button" class="btn ghost" onClick={() => setEditing(null)}>
-              Cancelar
+              {tr("Cancelar", "Cancel", "Cancelar")}
             </button>
             <button type="button" class="btn primary" onClick={save}>
-              Salvar
+              {tr("Salvar", "Save", "Guardar")}
             </button>
           </div>
         </Modal>
@@ -185,7 +201,7 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
       if (current?.id) await put(`/api/professionals/${current.id}`, payload);
       else await post("/api/professionals", payload);
       setEditing(null);
-      props.notify("Profissional salvo.");
+      props.notify(tr("Profissional salvo.", "Professional saved.", "Profesional guardado."));
       await props.reload();
     } catch (e) {
       props.notify((e as Error).message, true);
@@ -195,7 +211,7 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
     try {
       await post("/api/rooms", room());
       setRoom({ name: "", kind: "" });
-      props.notify("Sala cadastrada.");
+      props.notify(tr("Sala cadastrada.", "Room added.", "Sala registrada."));
       await props.reload();
     } catch (e) {
       props.notify((e as Error).message, true);
@@ -204,21 +220,27 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
   return (
     <section>
       <div class="toolbar">
-        <Info text="Profissional ativo conta no limite do plano. Quem saiu é marcado como inativo e o histórico fica." />
+        <Info
+          text={tr(
+            "Profissional ativo conta no limite do plano. Quem saiu é marcado como inativo e o histórico fica.",
+            "Active professionals count toward the plan limit. Anyone who left is marked inactive and the history stays.",
+            "El profesional activo cuenta en el límite del plan. Quien se fue queda inactivo y el historial se conserva.",
+          )}
+        />
         <span class="spacer" />
         <button type="button" class="btn primary" onClick={() => open()}>
-          Cadastrar profissional
+          {tr("Cadastrar profissional", "Add professional", "Registrar profesional")}
         </button>
       </div>
       <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>Profissional</th>
-              <th>Especialidade</th>
-              <th>Registro</th>
-              <th>Contato</th>
-              <th>Situação</th>
+              <th>{tr("Profissional", "Professional", "Profesional")}</th>
+              <th>{tr("Especialidade", "Specialty", "Especialidad")}</th>
+              <th>{tr("Registro", "License", "Registro")}</th>
+              <th>{tr("Contato", "Contact", "Contacto")}</th>
+              <th>{tr("Situação", "Status", "Situación")}</th>
               <th />
             </tr>
           </thead>
@@ -241,12 +263,14 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
                   <td>
                     <StatusDot
                       status={prof.active ? "confirmado" : "cancelado"}
-                      label={prof.active ? "Ativo" : "Inativo"}
+                      label={
+                        prof.active ? tr("Ativo", "Active", "Activo") : tr("Inativo", "Inactive", "Inactivo")
+                      }
                     />
                   </td>
                   <td>
                     <button type="button" class="link" onClick={() => open(prof)}>
-                      Editar
+                      {tr("Editar", "Edit", "Editar")}
                     </button>
                   </td>
                 </tr>
@@ -255,13 +279,13 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
           </tbody>
         </table>
       </div>
-      <h2 class="section-title">Salas</h2>
+      <h2 class="section-title">{tr("Salas", "Rooms", "Salas")}</h2>
       <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>Sala</th>
-              <th>Uso</th>
+              <th>{tr("Sala", "Room", "Sala")}</th>
+              <th>{tr("Uso", "Use", "Uso")}</th>
             </tr>
           </thead>
           <tbody>
@@ -278,77 +302,85 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
       </div>
       <div class="toolbar">
         <label class="field">
-          <span>Nome da sala</span>
+          <span>{tr("Nome da sala", "Room name", "Nombre de la sala")}</span>
           <input
             value={room().name}
             onInput={(e) => setRoom({ ...room(), name: e.currentTarget.value })}
-            placeholder="Sala 4"
+            placeholder={tr("Sala 4", "Room 4", "Sala 4")}
           />
         </label>
         <label class="field">
-          <span>Uso</span>
+          <span>{tr("Uso", "Use", "Uso")}</span>
           <input
             value={room().kind}
             onInput={(e) => setRoom({ ...room(), kind: e.currentTarget.value })}
-            placeholder="Consultório"
+            placeholder={tr("Consultório", "Exam room", "Consultorio")}
           />
         </label>
         <button type="button" class="btn ghost" onClick={saveRoom}>
-          Adicionar sala
+          {tr("Adicionar sala", "Add room", "Añadir sala")}
         </button>
       </div>
       <Show when={editing()}>
         <Modal
-          heading={editing()?.id ? "Profissional" : "Cadastrar profissional"}
+          heading={
+            editing()?.id
+              ? tr("Profissional", "Professional", "Profesional")
+              : tr("Cadastrar profissional", "Add professional", "Registrar profesional")
+          }
           onClose={() => setEditing(null)}
         >
           <div class="form-grid">
             <PhotoField
-              label="Foto do profissional"
+              label={tr("Foto do profissional", "Professional photo", "Foto del profesional")}
               value={form().photo}
               onChange={set("photo")}
               onError={(m) => props.notify(m, true)}
             />
             <label class="field">
-              <span>Nome completo</span>
+              <span>{tr("Nome completo", "Full name", "Nombre completo")}</span>
               <input value={form().name} onInput={(e) => set("name")(e.currentTarget.value)} />
             </label>
             <label class="field">
-              <span>Especialidade</span>
+              <span>{tr("Especialidade", "Specialty", "Especialidad")}</span>
               <input
                 value={form().specialty}
                 onInput={(e) => set("specialty")(e.currentTarget.value)}
-                placeholder="Cardiologia, Odontologia…"
+                placeholder={tr(
+                  "Cardiologia, Odontologia…",
+                  "Cardiology, Dentistry…",
+                  "Cardiología, Odontología…",
+                )}
               />
             </label>
             <label class="field">
-              <span>Registro (CRM/CRO)</span>
+              <span>{tr("Registro (CRM/CRO)", "License (CRM/CRO)", "Registro (CRM/CRO)")}</span>
               <input value={form().council} onInput={(e) => set("council")(e.currentTarget.value)} />
             </label>
             <label class="field">
-              <span>E-mail</span>
+              <span>{tr("E-mail", "Email", "Correo")}</span>
               <input type="email" value={form().email} onInput={(e) => set("email")(e.currentTarget.value)} />
             </label>
             <label class="field">
-              <span>Telefone</span>
+              <span>{tr("Telefone", "Phone", "Teléfono")}</span>
               <input value={form().phone} onInput={(e) => set("phone")(e.currentTarget.value)} />
             </label>
             <Picker
-              label="Situação"
+              label={tr("Situação", "Status", "Situación")}
               value={form().active}
               onChange={set("active")}
               options={[
-                { value: "sim", label: "Ativo na agenda" },
-                { value: "nao", label: "Inativo" },
+                { value: "sim", label: tr("Ativo na agenda", "Active on schedule", "Activo en la agenda") },
+                { value: "nao", label: tr("Inativo", "Inactive", "Inactivo") },
               ]}
             />
           </div>
           <div class="modal-actions">
             <button type="button" class="btn ghost" onClick={() => setEditing(null)}>
-              Cancelar
+              {tr("Cancelar", "Cancel", "Cancelar")}
             </button>
             <button type="button" class="btn primary" onClick={save}>
-              Salvar
+              {tr("Salvar", "Save", "Guardar")}
             </button>
           </div>
         </Modal>

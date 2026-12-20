@@ -107,3 +107,105 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   // 401 do /api/me sem sessão e 503 do provedor não configurado são respostas esperadas.
   expect(errors.filter((e) => !/401|503/.test(e))).toEqual([]);
 });
+
+test("conta nova no celular: primeiro uso, fluxo entre telas, idioma interno e exportação", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  // Nenhuma janela nativa (alert/confirm/prompt) pode abrir em nenhum momento.
+  page.on("dialog", (dialog) => {
+    errors.push(`dialog nativo: ${dialog.message()}`);
+    void dialog.dismiss();
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ainda sem conta" }).click();
+  await page.getByLabel("Nome da clínica").fill("Clínica Sistêmica");
+  await page.getByLabel("Nome", { exact: true }).fill("Dona Sistêmica");
+  await page.getByLabel("E-mail").fill(`sistemico-${Date.now()}@velmia.example.com`);
+  await page.getByLabel("Senha").fill("senha-forte-123");
+  await page.getByRole("button", { name: "Criar conta", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Agenda", exact: true })).toBeVisible();
+  // Primeiro uso: sem profissional, a agenda explica o que fazer.
+  await expect(page.getByText(/Cadastre um profissional em Equipe e salas/)).toBeVisible();
+
+  const go = async (name: RegExp) => {
+    await page.getByRole("button", { name: "Mais", exact: true }).click();
+    await page.getByRole("button", { name }).click();
+  };
+  const bottom = (name: RegExp) => page.locator(".bottom-bar").getByRole("button", { name });
+
+  await bottom(/Equipe e salas/).click();
+  await page.getByRole("button", { name: "Cadastrar profissional" }).click();
+  await page.getByLabel("Nome completo").fill("Dr. Novo Fluxo");
+  await page.getByLabel("Especialidade").fill("Clínica geral");
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Dr. Novo Fluxo").first()).toBeVisible();
+  await page.getByLabel("Nome da sala").fill("Sala Nova");
+  await page.getByLabel("Uso", { exact: true }).fill("Consultório");
+  await page.getByRole("button", { name: "Adicionar sala" }).click();
+  await expect(page.getByRole("cell", { name: "Sala Nova" })).toBeVisible();
+
+  await bottom(/Pacientes/).click();
+  await page.getByRole("button", { name: "Cadastrar paciente" }).first().click();
+  await page.getByLabel("Nome completo").fill("Paciente Fluxo");
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Paciente Fluxo").first()).toBeVisible();
+
+  await bottom(/Agenda/).click();
+  await page.getByRole("button", { name: "Agendar consulta" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Agendar consulta" })).toBeVisible();
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Consulta salva na agenda.")).toBeVisible();
+  await expect(page.locator(".agenda-list").getByText("Paciente Fluxo")).toBeVisible();
+
+  // Faturamento: lançar conta avulsa, receber parcial, ver recibo e cancelar outra guia pelo modal do sistema.
+  await go(/Faturamento/);
+  await page.getByRole("button", { name: "Lançar conta" }).click();
+  await page.getByLabel("Valor (R$)").fill("100,00");
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Faturamento atualizado.")).toBeVisible();
+  await page.getByRole("button", { name: /Ações da guia/ }).click();
+  await page.getByRole("menuitem", { name: "Receber" }).click();
+  await page.getByLabel("Valor (R$)").fill("40,00");
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Faturamento atualizado.")).toBeVisible();
+  await page.getByRole("button", { name: /Ações da guia/ }).click();
+  await page.getByRole("menuitem", { name: "Recibo" }).click();
+  await expect(page.getByRole("dialog", { name: "Recibo da guia" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("R$ 40,00").first()).toBeVisible();
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await page.getByRole("button", { name: "Lançar conta" }).click();
+  await page.getByLabel("Valor (R$)").fill("55,00");
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Faturamento atualizado.")).toBeVisible();
+  await page
+    .getByRole("button", { name: /Ações da guia/ })
+    .last()
+    .click();
+  await page.getByRole("menuitem", { name: "Cancelar guia" }).click();
+  await expect(page.getByRole("alertdialog", { name: "Cancelar guia" })).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancelar guia" }).click();
+  await expect(page.getByText("Guia cancelada.")).toBeVisible();
+
+  // Relatório: exportação acessível; idioma interno trocado para inglês.
+  await go(/Relatório/);
+  await expect(page.getByRole("link", { name: "Tudo (JSON)" })).toHaveAttribute("href", "/api/export");
+  await page.getByRole("button", { name: "Mais", exact: true }).click();
+  await page.getByRole("button", { name: /Idioma|Language/ }).click();
+  await page.getByRole("option", { name: "English (United States)" }).click();
+  await expect(page.getByRole("heading", { name: "Export clinic data" })).toBeVisible();
+  if (!(await page.locator(".more-sheet").isVisible()))
+    await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Billing" }).click();
+  await expect(page.getByRole("button", { name: "Add bill" })).toBeVisible();
+  await expect(page.getByText("Canceled").first()).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  expect(errors.filter((e) => !/401|503/.test(e))).toEqual([]);
+});

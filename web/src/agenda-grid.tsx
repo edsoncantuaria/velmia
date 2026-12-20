@@ -3,6 +3,7 @@ import { Avatar } from "./ui";
 import type { Appointment } from "./types";
 import { PX_PER_MIN, fromMinutes, placeSpans, slotAt, toMinutes } from "./agenda-layout";
 import { StatusIcon, statusLabel } from "./status";
+import { tr } from "./lang";
 
 export interface GridColumn {
   id: string;
@@ -38,7 +39,7 @@ function Block(props: {
         width: `calc(${100 / props.lanes}% - 8px)`,
         "--i": props.index,
       }}
-      aria-label={`${a().patientName}, ${a().startsAt.slice(11)} às ${a().endsAt.slice(11)}, ${statusLabel[a().status]}`}
+      aria-label={`${a().patientName}, ${a().startsAt.slice(11)} ${tr("às", "to", "a las")} ${a().endsAt.slice(11)}, ${statusLabel[a().status]}`}
       onClick={(e) => {
         e.stopPropagation();
         props.onOpen(a());
@@ -62,7 +63,11 @@ function Block(props: {
       <Show when={roomy()}>
         <span class="visit-state" title={statusLabel[a().status]}>
           <StatusIcon status={a().status} />
-          <span>{a().fitIn ? `${statusLabel[a().status]} · encaixe` : statusLabel[a().status]}</span>
+          <span>
+            {a().fitIn
+              ? `${statusLabel[a().status]} · ${tr("encaixe", "fit-in", "encaje")}`
+              : statusLabel[a().status]}
+          </span>
         </span>
       </Show>
     </button>
@@ -131,7 +136,11 @@ export function DayGrid(props: {
             <div
               class="day-col"
               style={{ height: `${height()}px` }}
-              title="Clique em um horário livre para agendar"
+              title={tr(
+                "Clique em um horário livre para agendar",
+                "Click a free slot to book",
+                "Haga clic en un horario libre para agendar",
+              )}
               onClick={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
                 props.onSlot({
@@ -173,7 +182,7 @@ export function DayGrid(props: {
 /** Lista do dia para telas estreitas: mesma informação da grade, em ordem de horário. */
 export function DayList(props: { appointments: Appointment[]; onOpen: (apt: Appointment) => void }) {
   return (
-    <ol class="day-list" aria-label="Consultas do dia">
+    <ol class="day-list" aria-label={tr("Consultas do dia", "Visits of the day", "Consultas del día")}>
       <For each={props.appointments}>
         {(apt, i) => (
           <li style={{ "--i": i() }}>
@@ -193,7 +202,11 @@ export function DayList(props: { appointments: Appointment[]; onOpen: (apt: Appo
               </span>
               <span class="visit-state">
                 <StatusIcon status={apt.status} />
-                <span>{apt.fitIn ? `${statusLabel[apt.status]} · encaixe` : statusLabel[apt.status]}</span>
+                <span>
+                  {apt.fitIn
+                    ? `${statusLabel[apt.status]} · ${tr("encaixe", "fit-in", "encaje")}`
+                    : statusLabel[apt.status]}
+                </span>
               </span>
             </button>
           </li>

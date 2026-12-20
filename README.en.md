@@ -33,4 +33,4 @@ npm run test:e2e
 npm run screenshots
 ```
 
-Production: run `node dist/main.js` behind your HTTPS proxy with `DATABASE_PATH` on persistent storage and back up the SQLite file.
+Production: run `node dist/main.js` behind your HTTPS proxy with `DATABASE_PATH` on persistent storage and back up the SQLite file. Set `NODE_ENV=production` (blocks `SEED_DEMO` and `npm run seed`; `ALLOW_DEMO_IN_PRODUCTION=1` overrides on purpose). The session cookie is `Secure` when `APP_URL` is https. Under Report, the export buttons download the clinic data as JSON (full) or CSV (patients, visits, claims); passwords and sessions are never included.

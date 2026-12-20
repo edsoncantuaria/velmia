@@ -51,6 +51,30 @@ export function registerAgenda(app: Hono, ctx: Context) {
     own("rooms", input.roomId, me.clinicId);
     if (input.procedureId) own("procedures", input.procedureId, me.clinicId);
     if (input.insuranceId) own("insurances", input.insuranceId, me.clinicId);
+    const previous = excludeId
+      ? db.get<{ professionalId: string; roomId: string; startsAt: string; endsAt: string }>(
+          `SELECT professional_id AS professionalId, room_id AS roomId, starts_at AS startsAt,
+           ends_at AS endsAt FROM appointments WHERE id = ?`,
+          excludeId,
+        )
+      : undefined;
+    const sameSlot =
+      previous !== undefined &&
+      previous.professionalId === input.professionalId &&
+      previous.roomId === input.roomId &&
+      previous.startsAt === input.startsAt &&
+      previous.endsAt === input.endsAt;
+    // Só horário novo precisa de profissional ativo: consulta antiga de quem saiu segue editável.
+    if (!sameSlot) {
+      const active = db.get<{ active: number }>(
+        "SELECT active FROM professionals WHERE id = ?",
+        input.professionalId,
+      );
+      if (!active?.active)
+        throw new HttpError(400, "Esse profissional está inativo e não recebe consultas novas.");
+    }
+    // Cancelar ou só mudar o status de um horário que já existia nunca conflita (ex.: original com encaixe em cima).
+    if (input.status === "cancelado" || sameSlot) return;
     const existing = db.all<Slot & { id: string }>(
       `SELECT id, starts_at AS startsAt, ends_at AS endsAt, professional_id AS professionalId,
        room_id AS roomId, status, fit_in AS fitIn FROM appointments
@@ -174,7 +198,18 @@ export function registerAgenda(app: Hono, ctx: Context) {
       }),
     );
     own("patients", input.patientId, me.clinicId);
-    if (input.appointmentId) own("appointments", input.appointmentId, me.clinicId);
+    if (input.appointmentId) {
+      own("appointments", input.appointmentId, me.clinicId);
+      const linked = db.get<{ patientId: string }>(
+        "SELECT patient_id AS patientId FROM appointments WHERE id = ?",
+        input.appointmentId,
+      );
+      if (linked?.patientId !== input.patientId)
+        throw new HttpError(
+          400,
+          "Essa consulta é de outro paciente. Escolha a consulta do paciente do prontuário.",
+        );
+    }
     if (input.professionalId) own("professionals", input.professionalId, me.clinicId);
     validateAttachment(input.attachmentData, input.attachmentName);
     const recordId = id("rec");

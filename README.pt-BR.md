@@ -56,6 +56,7 @@ Copie `.env.example` para `.env` e preencha o que for usar:
 | `PIX_KEY`, `PIX_CITY` | cobrança Pix do plano |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | checkout e webhook assinado da Stripe |
 | `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` | checkout e webhook assinado do Mercado Pago |
+| `NODE_ENV=production` | bloqueia `SEED_DEMO` e `npm run seed`; `ALLOW_DEMO_IN_PRODUCTION=1` libera a demo de propósito. O cookie de sessão vira `Secure` quando `APP_URL` é https |
 
 Webhooks: `POST /api/webhooks/stripe` e `POST /api/webhooks/mercadopago`, sempre com verificação de assinatura.
 
@@ -70,4 +71,4 @@ npm run screenshots
 
 ## Produção
 
-`npm run build` gera `dist/` (servidor) e `dist-web/` (front). Rode `node dist/main.js` atrás do seu proxy HTTPS, com `DATABASE_PATH` em volume persistente e as variáveis acima. Faça backup do arquivo SQLite.
+`npm run build` gera `dist/` (servidor) e `dist-web/` (front). Rode `node dist/main.js` atrás do seu proxy HTTPS, com `DATABASE_PATH` em volume persistente e as variáveis acima. Faça backup do arquivo SQLite. Em Relatório, o botão de exportação baixa os dados da clínica em JSON (completo) ou CSV (pacientes, consultas, guias); senhas e sessões nunca entram.

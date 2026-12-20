@@ -44,7 +44,14 @@ CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, clinic_id TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS bills (id TEXT PRIMARY KEY, clinic_id TEXT NOT NULL, appointment_id TEXT NOT NULL DEFAULT '', patient_id TEXT NOT NULL, insurance_id TEXT NOT NULL DEFAULT '', guide_number TEXT NOT NULL, amount_cents INTEGER NOT NULL, paid_cents INTEGER NOT NULL DEFAULT 0, due_date TEXT NOT NULL, paid_at TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS glosas (id TEXT PRIMARY KEY, clinic_id TEXT NOT NULL, bill_id TEXT NOT NULL, reason TEXT NOT NULL, amount_cents INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'aberta', appeal TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, resolved_at TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS charges (id TEXT PRIMARY KEY, clinic_id TEXT NOT NULL, purpose TEXT NOT NULL, ref_id TEXT NOT NULL, provider TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', amount_cents INTEGER NOT NULL, installments INTEGER NOT NULL DEFAULT 1, checkout_url TEXT NOT NULL DEFAULT '', pix_code TEXT NOT NULL DEFAULT '', external_id TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, paid_at TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS bill_payments (id TEXT PRIMARY KEY, clinic_id TEXT NOT NULL, bill_id TEXT NOT NULL, amount_cents INTEGER NOT NULL, paid_on TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS webhook_events (id TEXT PRIMARY KEY, provider TEXT NOT NULL, event_id TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(provider, event_id));
 `);
+    this.addColumn("bills", "canceled_at", "TEXT NOT NULL DEFAULT ''");
+  }
+  /** Bancos antigos ganham a coluna sem perder dados; banco novo já nasce sem ela e recebe aqui. */
+  private addColumn(table: string, column: string, definition: string) {
+    const has = this.all<{ name: string }>(`PRAGMA table_info(${table})`).some((c) => c.name === column);
+    if (!has) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
 }

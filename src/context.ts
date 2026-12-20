@@ -1,9 +1,9 @@
-import { getCookie } from "hono/cookie";
+import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import type { Db } from "./db.js";
 import { makeSender, mailEnvFrom, type MailEnv, type SendMail } from "./mail.js";
 import { paymentEnvFrom, type PaymentEnv } from "./payments.js";
-import { HttpError } from "./util.js";
+import { HttpError, token } from "./util.js";
 
 export interface AppDeps {
   db: Db;
@@ -54,6 +54,23 @@ export function createContext(deps: AppDeps) {
     const row = db.get(`SELECT id FROM ${table} WHERE id = ? AND clinic_id = ?`, rowId, clinicId);
     if (!row) throw new HttpError(404, "Registro não encontrado nesta clínica.");
   };
-  return { deps, db, mailEnv, paymentEnv, sendMail, now, auth, body, param, own };
+  /** Abre a sessão do usuário; o cookie só viaja por HTTPS quando APP_URL é https. */
+  const startSession = (c: Parameters<typeof setCookie>[0], userId: string) => {
+    const session = token();
+    db.run(
+      "INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)",
+      session,
+      userId,
+      new Date(now().getTime() + 30 * 864e5).toISOString(),
+    );
+    setCookie(c, "velmia_session", session, {
+      httpOnly: true,
+      sameSite: "Lax",
+      secure: paymentEnv.appUrl.startsWith("https://"),
+      path: "/",
+      maxAge: 30 * 86400,
+    });
+  };
+  return { deps, db, mailEnv, paymentEnv, sendMail, now, auth, body, param, own, startSession };
 }
 export type Context = ReturnType<typeof createContext>;

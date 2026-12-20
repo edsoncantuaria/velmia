@@ -1,5 +1,6 @@
 import { Show } from "solid-js";
 import { post } from "./api";
+import { tr } from "./lang";
 import type { Data, Notify } from "./types";
 import { DateField, Modal, Picker } from "./ui";
 import { statusLabel, APPOINTMENT_STATES } from "./status";
@@ -33,23 +34,32 @@ export function AppointmentForm(props: {
     props.setMenuOpen(false);
     try {
       await post("/api/bills/from-appointment", { appointmentId: props.appointmentId });
-      props.notify("Guia gerada no faturamento.");
+      props.notify(
+        tr("Guia gerada no faturamento.", "Claim created in billing.", "Guía generada en facturación."),
+      );
       await props.reload();
     } catch (err) {
       props.notify((err as Error).message, true);
     }
   };
   return (
-    <Modal heading={props.appointmentId ? "Consulta" : "Agendar consulta"} onClose={props.onClose}>
+    <Modal
+      heading={
+        props.appointmentId
+          ? tr("Consulta", "Visit", "Consulta")
+          : tr("Agendar consulta", "Book visit", "Agendar consulta")
+      }
+      onClose={props.onClose}
+    >
       <div class="form-grid">
         <Picker
-          label="Paciente"
+          label={tr("Paciente", "Patient", "Paciente")}
           value={f().patientId}
           onChange={props.set("patientId")}
           options={props.data.patients.map((p) => ({ value: p.id, label: p.name }))}
         />
         <Picker
-          label="Profissional"
+          label={tr("Profissional", "Professional", "Profesional")}
           value={f().professionalId}
           onChange={props.set("professionalId")}
           options={props.data.professionals.map((p) => ({
@@ -58,59 +68,62 @@ export function AppointmentForm(props: {
           }))}
         />
         <Picker
-          label="Sala"
+          label={tr("Sala", "Room", "Sala")}
           value={f().roomId}
           onChange={props.set("roomId")}
           options={props.data.rooms.map((r) => ({ value: r.id, label: r.name }))}
         />
         <Picker
-          label="Procedimento"
+          label={tr("Procedimento", "Procedure", "Procedimiento")}
           value={f().procedureId}
           onChange={props.set("procedureId")}
           options={[
-            { value: "", label: "Sem procedimento" },
+            { value: "", label: tr("Sem procedimento", "No procedure", "Sin procedimiento") },
             ...props.data.procedures.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` })),
           ]}
         />
         <Picker
-          label="Convênio"
+          label={tr("Convênio", "Insurer", "Convenio")}
           value={f().insuranceId}
           onChange={props.set("insuranceId")}
           options={[
-            { value: "", label: "Particular" },
+            { value: "", label: tr("Particular", "Self-pay", "Particular") },
             ...props.data.insurances.map((i) => ({ value: i.id, label: i.name })),
           ]}
         />
-        <DateField label="Dia" value={f().day} onChange={props.set("day")} />
+        <DateField label={tr("Dia", "Day", "Día")} value={f().day} onChange={props.set("day")} />
         <Picker
-          label="Início"
+          label={tr("Início", "Start", "Inicio")}
           value={f().start}
           onChange={props.set("start")}
           options={times.map((time) => ({ value: time, label: time }))}
         />
         <Picker
-          label="Fim"
+          label={tr("Fim", "End", "Fin")}
           value={f().end}
           onChange={props.set("end")}
           options={times.map((time) => ({ value: time, label: time }))}
         />
         <Picker
-          label="Status"
+          label={tr("Status", "Status", "Estado")}
           value={f().status}
           onChange={props.set("status")}
           options={APPOINTMENT_STATES.map((s) => ({ value: s, label: statusLabel[s] }))}
         />
         <Picker
-          label="É encaixe?"
+          label={tr("É encaixe?", "Fit-in?", "¿Es encaje?")}
           value={f().fitIn}
           onChange={props.set("fitIn")}
           options={[
-            { value: "nao", label: "Não, horário normal" },
-            { value: "sim", label: "Sim, autorizar encaixe" },
+            { value: "nao", label: tr("Não, horário normal", "No, regular slot", "No, horario normal") },
+            {
+              value: "sim",
+              label: tr("Sim, autorizar encaixe", "Yes, allow fit-in", "Sí, autorizar encaje"),
+            },
           ]}
         />
         <label class="field wide">
-          <span>Observação</span>
+          <span>{tr("Observação", "Note", "Observación")}</span>
           <input value={f().notes} onInput={(e) => props.set("notes")(e.currentTarget.value)} />
         </label>
       </div>
@@ -122,10 +135,10 @@ export function AppointmentForm(props: {
               class="btn ghost"
               aria-haspopup="menu"
               aria-expanded={props.menuOpen}
-              aria-label="Ações da consulta"
+              aria-label={tr("Ações da consulta", "Visit actions", "Acciones de la consulta")}
               onClick={() => props.setMenuOpen(!props.menuOpen)}
             >
-              Mais ações
+              {tr("Mais ações", "More actions", "Más acciones")}
             </button>
             <Show when={props.menuOpen}>
               <span class="menu-pop" role="menu">
@@ -137,10 +150,10 @@ export function AppointmentForm(props: {
                     props.onRemind();
                   }}
                 >
-                  Enviar lembrete por e-mail
+                  {tr("Enviar lembrete por e-mail", "Send email reminder", "Enviar recordatorio por correo")}
                 </button>
                 <button type="button" role="menuitem" onClick={makeBill}>
-                  Gerar guia
+                  {tr("Gerar guia", "Create claim", "Generar guía")}
                 </button>
               </span>
             </Show>
@@ -148,10 +161,10 @@ export function AppointmentForm(props: {
         </Show>
         <span class="spacer" />
         <button type="button" class="btn ghost" onClick={props.onClose}>
-          Cancelar
+          {tr("Cancelar", "Cancel", "Cancelar")}
         </button>
         <button type="button" class="btn primary" onClick={props.onSave}>
-          Salvar
+          {tr("Salvar", "Save", "Guardar")}
         </button>
       </div>
     </Modal>

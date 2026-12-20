@@ -25,11 +25,16 @@ export function registerFaturamento(app: Hono, ctx: Context) {
         paidCents: number;
         glossedCents: number;
         dueDate: string;
+        canceledAt: string;
+        guideNumber: string;
+        paidAt: string;
+        patientName: string;
+        insuranceName: string;
       }
     >(
       `SELECT b.id, b.appointment_id AS appointmentId, b.patient_id AS patientId,
        b.insurance_id AS insuranceId, b.guide_number AS guideNumber, b.amount_cents AS amountCents,
-       b.paid_cents AS paidCents, b.due_date AS dueDate, b.paid_at AS paidAt, b.created_at AS createdAt,
+       b.paid_cents AS paidCents, b.canceled_at AS canceledAt, b.due_date AS dueDate, b.paid_at AS paidAt, b.created_at AS createdAt,
        p.name AS patientName, p.photo AS patientPhoto, COALESCE(i.name,'Particular') AS insuranceName,
        COALESCE((SELECT SUM(g.amount_cents) FROM glosas g WHERE g.bill_id = b.id AND g.status != 'revertida'),0) AS glossedCents
        FROM bills b JOIN patients p ON p.id = b.patient_id
@@ -39,8 +44,8 @@ export function registerFaturamento(app: Hono, ctx: Context) {
     );
     return rows.map((r) => ({
       ...r,
-      balanceCents: billBalance(r.amountCents, r.paidCents, r.glossedCents),
-      status: billStatus(r.amountCents, r.paidCents, r.glossedCents, r.dueDate, today),
+      balanceCents: billBalance(r.amountCents, r.paidCents, r.glossedCents, r.canceledAt),
+      status: billStatus(r.amountCents, r.paidCents, r.glossedCents, r.dueDate, today, r.canceledAt),
     }));
   };
   app.get("/api/bills", (c) => {
@@ -78,6 +83,8 @@ export function registerFaturamento(app: Hono, ctx: Context) {
       me.clinicId,
     );
     if (!apt) throw new HttpError(404, "Atendimento não encontrado.");
+    if (apt.status === "cancelado" || apt.status === "faltou")
+      throw new HttpError(400, "Consulta cancelada ou com falta não gera guia.");
     if (db.get("SELECT id FROM bills WHERE appointment_id = ?", input.appointmentId))
       throw new HttpError(409, "Esse atendimento já tem guia gerada.");
     const amount = apt.priceCents ?? apt.basePriceCents ?? 0;
@@ -144,14 +151,75 @@ export function registerFaturamento(app: Hono, ctx: Context) {
     own("bills", param(c), me.clinicId);
     const input = await body(c, z.object({ amountCents: money.min(1) }));
     const bill = billRows(me.clinicId).find((b) => b.id === param(c))!;
+    if (bill.canceledAt) throw new HttpError(400, "Guia cancelada não recebe pagamento.");
     if (input.amountCents > bill.balanceCents)
       throw new HttpError(400, "Recebimento maior do que o saldo dessa guia não é aceito.");
-    db.run(
-      "UPDATE bills SET paid_cents = paid_cents + ?, paid_at = ? WHERE id = ?",
-      input.amountCents,
-      todaySP(now()),
+    const paidOn = todaySP(now());
+    db.tx(() => {
+      db.run(
+        "UPDATE bills SET paid_cents = paid_cents + ?, paid_at = ? WHERE id = ?",
+        input.amountCents,
+        paidOn,
+        param(c),
+      );
+      db.run(
+        "INSERT INTO bill_payments (id, clinic_id, bill_id, amount_cents, paid_on, created_at) VALUES (?,?,?,?,?,?)",
+        id("pay"),
+        me.clinicId,
+        param(c),
+        input.amountCents,
+        paidOn,
+        nowIso(),
+      );
+    });
+    return c.json({ ok: true });
+  });
+  app.get("/api/bills/:id/receipt", (c) => {
+    const me = auth(c);
+    own("bills", param(c), me.clinicId);
+    const bill = billRows(me.clinicId).find((b) => b.id === param(c))!;
+    const payments = db.all<{ id: string; amountCents: number; paidOn: string }>(
+      `SELECT id, amount_cents AS amountCents, paid_on AS paidOn FROM bill_payments
+       WHERE bill_id = ? ORDER BY created_at, rowid`,
       param(c),
     );
+    // Guias com valor recebido antes do histórico por parcela entram como uma linha de saldo anterior.
+    const recorded = payments.reduce((sum, p) => sum + p.amountCents, 0);
+    const lines = payments.map((p, i) => ({ ...p, number: `${bill.guideNumber}-R${i + 1}` }));
+    if (bill.paidCents > recorded)
+      lines.unshift({
+        id: "previous",
+        amountCents: bill.paidCents - recorded,
+        paidOn: String(bill.paidAt || bill.createdAt).slice(0, 10),
+        number: `${bill.guideNumber}-R0`,
+      });
+    return c.json({
+      clinicName: me.clinicName,
+      guideNumber: bill.guideNumber,
+      patientName: bill.patientName,
+      insuranceName: bill.insuranceName,
+      amountCents: bill.amountCents,
+      paidCents: bill.paidCents,
+      glossedCents: bill.glossedCents,
+      balanceCents: bill.balanceCents,
+      status: bill.status,
+      payments: lines,
+    });
+  });
+  app.post("/api/bills/:id/cancel", (c) => {
+    const me = auth(c);
+    own("bills", param(c), me.clinicId);
+    const bill = billRows(me.clinicId).find((b) => b.id === param(c))!;
+    if (bill.canceledAt) throw new HttpError(409, "Essa guia já está cancelada.");
+    if (bill.paidCents > 0)
+      throw new HttpError(
+        409,
+        "Guia com recebimento não pode ser cancelada. Registre a glosa ou ajuste o saldo.",
+      );
+    const live = db.get("SELECT id FROM glosas WHERE bill_id = ? AND status != 'revertida'", param(c));
+    if (live)
+      throw new HttpError(409, "Guia com glosa em andamento não pode ser cancelada. Resolva a glosa antes.");
+    db.run("UPDATE bills SET canceled_at = ? WHERE id = ?", nowIso(), param(c));
     return c.json({ ok: true });
   });
   app.post("/api/bills/:id/glosa", async (c) => {
@@ -165,6 +233,7 @@ export function registerFaturamento(app: Hono, ctx: Context) {
       }),
     );
     const bill = billRows(me.clinicId).find((b) => b.id === param(c))!;
+    if (bill.canceledAt) throw new HttpError(400, "Guia cancelada não recebe glosa.");
     if (input.amountCents > bill.balanceCents)
       throw new HttpError(400, "A glosa não passa do saldo dessa guia.");
     const glosaId = id("glo");
@@ -227,7 +296,8 @@ export function registerFaturamento(app: Hono, ctx: Context) {
       to,
     );
     const bills = billRows(me.clinicId).filter(
-      (b) => String(b.createdAt).slice(0, 10) >= from && String(b.createdAt).slice(0, 10) <= to,
+      (b) =>
+        !b.canceledAt && String(b.createdAt).slice(0, 10) >= from && String(b.createdAt).slice(0, 10) <= to,
     );
     return c.json({
       from,
@@ -300,14 +370,28 @@ export function registerFaturamento(app: Hono, ctx: Context) {
   });
   app.post("/api/billing/charges/:id/confirm-pix", (c) => {
     const me = auth(c);
-    const row = db.get<{ provider: string }>(
-      "SELECT provider FROM charges WHERE id = ? AND clinic_id = ?",
+    const row = db.get<{ provider: string; status: string }>(
+      "SELECT provider, status FROM charges WHERE id = ? AND clinic_id = ?",
       param(c),
       me.clinicId,
     );
     if (!row) throw new HttpError(404, "Cobrança não encontrada.");
     if (row.provider !== "pix") throw new HttpError(400, "Confirmação manual só para cobrança Pix.");
+    if (row.status !== "pending") throw new HttpError(409, "Essa cobrança já foi paga ou cancelada.");
     markChargePaid(db, param(c));
+    return c.json({ ok: true });
+  });
+  app.post("/api/billing/charges/:id/cancel", (c) => {
+    const me = auth(c);
+    const row = db.get<{ status: string }>(
+      "SELECT status FROM charges WHERE id = ? AND clinic_id = ?",
+      param(c),
+      me.clinicId,
+    );
+    if (!row) throw new HttpError(404, "Cobrança não encontrada.");
+    if (row.status !== "pending")
+      throw new HttpError(409, "Só cobrança aguardando pagamento pode ser cancelada.");
+    db.run("UPDATE charges SET status = 'canceled' WHERE id = ?", param(c));
     return c.json({ ok: true });
   });
 

@@ -97,7 +97,7 @@ export function Rail(
       <button type="button" class="rail-brand" aria-label="Velmia" onClick={() => props.go("agenda")}>
         <Logo />
       </button>
-      <nav aria-label="Principal">
+      <nav aria-label={t(props.lang, "mainNav")}>
         <For each={NAV}>
           {(item, i) => (
             <>
@@ -142,7 +142,7 @@ export function BottomNav(props: NavProps & { changeLang: (v: string) => void; l
   };
   return (
     <>
-      <nav class="bottom-bar" aria-label="Principal">
+      <nav class="bottom-bar" aria-label={t(props.lang, "mainNav")}>
         <For each={NAV.slice(0, 4)}>
           {(item) => (
             <button

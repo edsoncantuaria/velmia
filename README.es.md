@@ -32,3 +32,5 @@ npm test
 npm run test:e2e
 npm run screenshots
 ```
+
+Producción: ejecute `node dist/main.js` tras su proxy HTTPS con `DATABASE_PATH` en almacenamiento persistente y respalde el archivo SQLite. Con `NODE_ENV=production` se bloquean `SEED_DEMO` y `npm run seed` (`ALLOW_DEMO_IN_PRODUCTION=1` lo permite a propósito); la cookie de sesión es `Secure` si `APP_URL` es https. En Informe, los botones de exportación descargan los datos de la clínica en JSON (completo) o CSV (pacientes, consultas, guías); contraseñas y sesiones nunca se incluyen.
