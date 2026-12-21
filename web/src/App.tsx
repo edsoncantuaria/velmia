@@ -103,13 +103,6 @@ export default function App() {
     setMe(null);
     setView("agenda");
   };
-  const navCount = (itemView: View) => {
-    if (itemView === "agenda")
-      return data().appointments.filter((a) => a.status === "agendado" || a.status === "confirmado").length;
-    if (itemView === "billing")
-      return data().bills.filter((b) => b.status === "vencida" || b.status === "glosada").length;
-    return 0;
-  };
   const searchResults = () => {
     const q = globalQuery().trim().toLowerCase();
     if (q.length < 2) return [];
@@ -148,7 +141,6 @@ export default function App() {
               lang={lang()}
               view={view()}
               go={setView}
-              count={navCount}
               name={me()!.name}
               clinic={me()!.clinicName}
               changeLang={changeLang}
@@ -215,14 +207,7 @@ export default function App() {
                 <PlanView notify={notify} reloadMe={loadMe} />
               </Show>
             </main>
-            <BottomNav
-              lang={lang()}
-              view={view()}
-              go={setView}
-              count={navCount}
-              changeLang={changeLang}
-              logout={logout}
-            />
+            <BottomNav lang={lang()} view={view()} go={setView} changeLang={changeLang} logout={logout} />
           </div>
         </Show>
       </Show>

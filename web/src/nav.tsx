@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, Show, type Component } from "solid-js";
+import { createEffect, on, createSignal, For, onCleanup, onMount, Show, type Component } from "solid-js";
 import DoorOpen from "lucide-solid/icons/door-open";
 import CalendarDays from "lucide-solid/icons/calendar-days";
 import ChartColumn from "lucide-solid/icons/chart-column";
@@ -30,7 +30,6 @@ interface NavProps {
   lang: Lang;
   view: View;
   go: (view: View) => void;
-  count: (view: View) => number;
 }
 
 function UserMenu(props: {
@@ -92,12 +91,34 @@ export function Rail(
     logout: () => void;
   },
 ) {
+  let nav: HTMLElement | undefined;
+  const [pill, setPill] = createSignal({ y: 0, h: 0 });
+  const [ready, setReady] = createSignal(false);
+  const place = () => {
+    const el = nav?.querySelector<HTMLElement>(".rail-item.active");
+    if (el) setPill({ y: el.offsetTop, h: el.offsetHeight });
+  };
+  createEffect(on(() => props.view, place));
+  onMount(() => {
+    place();
+    // Só habilita a transição depois do primeiro posicionamento (sem deslize no carregamento).
+    requestAnimationFrame(() => setReady(true));
+    const ro = new ResizeObserver(place);
+    if (nav) ro.observe(nav);
+    void document.fonts?.ready.then(place);
+    onCleanup(() => ro.disconnect());
+  });
   return (
     <aside class="rail">
       <button type="button" class="rail-brand" aria-label="Velmia" onClick={() => props.go("agenda")}>
         <Logo />
       </button>
-      <nav aria-label={t(props.lang, "mainNav")}>
+      <nav aria-label={t(props.lang, "mainNav")} ref={nav}>
+        <span
+          class={ready() ? "rail-pill ready" : "rail-pill"}
+          aria-hidden="true"
+          style={{ height: `${pill().h}px`, transform: `translateY(${pill().y}px)` }}
+        />
         <For each={NAV}>
           {(item, i) => (
             <>
@@ -112,9 +133,6 @@ export function Rail(
               >
                 <span class="rail-icon">
                   <item.icon size={20} stroke-width={1.75} aria-hidden="true" />
-                  <Show when={props.count(item.view) > 0}>
-                    <span class="rail-count num">{props.count(item.view)}</span>
-                  </Show>
                 </span>
                 <span class="rail-label">{t(props.lang, item.key)}</span>
               </button>

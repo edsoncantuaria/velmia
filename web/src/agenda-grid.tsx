@@ -32,6 +32,7 @@ function Block(props: {
     <button
       type="button"
       class={`visit state-${a().status}${a().fitIn ? " is-fitin" : ""}`}
+      data-tip={roomy() ? "" : statusLabel[a().status]}
       style={{
         top: `${props.top}px`,
         height: `${props.height}px`,
@@ -55,13 +56,13 @@ function Block(props: {
         <Avatar photo={a().patientPhoto} name={a().patientName} />
         <span class="visit-who">{a().patientName}</span>
         <Show when={!roomy()}>
-          <span class="visit-state" title={statusLabel[a().status]}>
+          <span class="visit-state">
             <StatusIcon status={a().status} />
           </span>
         </Show>
       </span>
       <Show when={roomy()}>
-        <span class="visit-state" title={statusLabel[a().status]}>
+        <span class="visit-state">
           <StatusIcon status={a().status} />
           <span>
             {a().fitIn
@@ -136,7 +137,8 @@ export function DayGrid(props: {
             <div
               class="day-col"
               style={{ height: `${height()}px` }}
-              title={tr(
+              data-tip-pointer
+              data-tip={tr(
                 "Clique em um horário livre para agendar",
                 "Click a free slot to book",
                 "Haga clic en un horario libre para agendar",

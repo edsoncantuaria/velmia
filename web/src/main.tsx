@@ -3,6 +3,7 @@ import "@fontsource-variable/outfit";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/fraunces/wght-italic.css";
 import App from "./App";
+import { TooltipHost } from "./tooltip";
 import { enableMotion } from "./landing-motion";
 import "./base.css";
 import "./shell.css";
@@ -11,4 +12,12 @@ import "./agenda.css";
 import "./landing.css";
 
 enableMotion();
-render(() => <App />, document.getElementById("root")!);
+render(
+  () => (
+    <>
+      <App />
+      <TooltipHost />
+    </>
+  ),
+  document.getElementById("root")!,
+);

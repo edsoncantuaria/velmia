@@ -32,6 +32,19 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   await expect(page.getByLabel("Buscar paciente")).toBeVisible();
   await expect(page.getByRole("button", { name: /Todos ·/ })).toBeVisible();
 
+  // Rail sem contador numérico; pílula ativa acompanha a navegação.
+  const rail = page.getByRole("navigation", { name: "Principal" }).first();
+  await expect(rail.locator(".rail-count")).toHaveCount(0);
+  for (const item of await rail.locator(".rail-item").all()) {
+    expect(((await item.innerText()) ?? "").replace(/[^\d]/g, "")).toBe("");
+  }
+  await expect(rail.getByRole("button", { name: /Agenda/ })).toHaveAttribute("aria-current", "page");
+  await rail.getByRole("button", { name: /Pacientes/ }).click();
+  await expect(rail.getByRole("button", { name: /Pacientes/ })).toHaveAttribute("aria-current", "page");
+  await expect(rail.getByRole("button", { name: /Agenda/ })).not.toHaveAttribute("aria-current", "page");
+  await rail.getByRole("button", { name: /Agenda/ }).click();
+  await expect(page.getByRole("heading", { name: "Agenda", exact: true })).toBeVisible();
+
   await page.getByRole("button", { name: "Agendar consulta" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Cancelar" }).click();
@@ -208,4 +221,67 @@ test("conta nova no celular: primeiro uso, fluxo entre telas, idioma interno e e
   );
   expect(overflow).toBeLessThanOrEqual(0);
   expect(errors.filter((e) => !/401|503/.test(e))).toEqual([]);
+});
+
+test("controles próprios: sem tooltip nativo, dica própria em hover e foco, Esc fecha, estados de erro e bloqueio", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /horário certo/ })).toBeVisible();
+
+  // Hover: a dica própria aparece depois do atraso curto e some ao sair.
+  const lang = page.locator(".lang-btn").first();
+  await lang.hover();
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toHaveText("Português (Brasil)");
+  await page.mouse.move(700, 600);
+  await expect(tip).toHaveCount(0);
+
+  // Foco por teclado: aparece sem atraso e Esc fecha.
+  await lang.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(tip).toHaveText("Português (Brasil)");
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+
+  // Login com campos vazios: campos marcados como inválidos e botão volta a ficar disponível.
+  await page.getByLabel("E-mail").fill("");
+  await page.getByLabel("Senha").fill("");
+  await page.getByRole("button", { name: "Entrar na clínica", exact: true }).click();
+  await expect(page.getByLabel("E-mail")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Senha")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("button", { name: "Entrar na clínica", exact: true })).toBeEnabled();
+
+  await page.getByLabel("E-mail").fill("capturas@velmia.example.com");
+  await page.getByLabel("Senha").fill("velmia-exemplo-2026");
+  await page.getByRole("button", { name: "Entrar na clínica", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Agenda", exact: true })).toBeVisible();
+
+  // Sistema logado: nenhum title= nativo em nenhuma tela principal.
+  const rail = page.getByRole("navigation", { name: "Principal" }).first();
+  for (const name of [
+    /Agenda/,
+    /Pacientes/,
+    /Profissionais|Equipe/,
+    /Prontuário/,
+    /Faturamento/,
+    /Relatório/,
+  ]) {
+    const item = rail.getByRole("button", { name });
+    if (await item.count()) await item.first().click();
+    await expect(page.locator("[title]")).toHaveCount(0);
+  }
+
+  // Busca sem decoração nativa e controles sem aparência do sistema.
+  await rail.getByRole("button", { name: /Agenda/ }).click();
+  await expect(page.getByLabel("Buscar paciente")).toHaveCSS("appearance", "none");
+
+  // Botão salvar bloqueado ganha o estilo da casa (cursor not-allowed, opacidade reduzida).
+  await page.getByRole("button", { name: "Agendar consulta" }).click();
+  const save = page.getByRole("button", { name: "Salvar", exact: true });
+  await save.evaluate((el) => ((el as HTMLButtonElement).disabled = true));
+  await expect(save).toHaveCSS("cursor", "not-allowed");
+  await expect(save).toHaveCSS("opacity", "0.5");
 });

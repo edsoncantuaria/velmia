@@ -28,8 +28,14 @@ export function AppointmentForm(props: {
   onRemind: () => void;
   onClose: () => void;
   onSave: () => void;
+  saving: boolean;
+  showErrors: boolean;
 }) {
   const f = () => props.form;
+  const missing = (key: string) =>
+    props.showErrors && !f()[key]
+      ? tr("Escolha uma opção.", "Choose an option.", "Elija una opción.")
+      : undefined;
   const makeBill = async () => {
     props.setMenuOpen(false);
     try {
@@ -56,12 +62,14 @@ export function AppointmentForm(props: {
           label={tr("Paciente", "Patient", "Paciente")}
           value={f().patientId}
           onChange={props.set("patientId")}
+          error={missing("patientId")}
           options={props.data.patients.map((p) => ({ value: p.id, label: p.name }))}
         />
         <Picker
           label={tr("Profissional", "Professional", "Profesional")}
           value={f().professionalId}
           onChange={props.set("professionalId")}
+          error={missing("professionalId")}
           options={props.data.professionals.map((p) => ({
             value: p.id,
             label: `${p.name} · ${p.specialty}`,
@@ -71,6 +79,7 @@ export function AppointmentForm(props: {
           label={tr("Sala", "Room", "Sala")}
           value={f().roomId}
           onChange={props.set("roomId")}
+          error={missing("roomId")}
           options={props.data.rooms.map((r) => ({ value: r.id, label: r.name }))}
         />
         <Picker
@@ -163,7 +172,7 @@ export function AppointmentForm(props: {
         <button type="button" class="btn ghost" onClick={props.onClose}>
           {tr("Cancelar", "Cancel", "Cancelar")}
         </button>
-        <button type="button" class="btn primary" onClick={props.onSave}>
+        <button type="button" class="btn primary" disabled={props.saving} onClick={props.onSave}>
           {tr("Salvar", "Save", "Guardar")}
         </button>
       </div>

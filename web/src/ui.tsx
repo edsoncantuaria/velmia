@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, onCleanup, Show, type JSX } from "solid-js";
 import ChevronDown from "lucide-solid/icons/chevron-down";
 import HeartPulse from "lucide-solid/icons/heart-pulse";
 import ChevronLeft from "lucide-solid/icons/chevron-left";
@@ -8,6 +8,21 @@ import Ellipsis from "lucide-solid/icons/ellipsis";
 import X from "lucide-solid/icons/x";
 import { fmtDay } from "./api";
 import { locale, tr } from "./lang";
+
+/** Trava de envio: ignora cliques enquanto a ação anterior não terminou e expõe `busy` para desabilitar o botão. */
+export function useBusy() {
+  const [busy, setBusy] = createSignal(false);
+  const guard = (fn: () => Promise<void>) => async () => {
+    if (busy()) return;
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return [busy, guard] as const;
+}
 
 /** Chevron de estado: gira 180° com a transição do CSS (.state-chevron), sem biblioteca de morph. */
 export function StateChevron(props: { open: boolean; class?: string }) {
@@ -52,6 +67,17 @@ export function Info(props: { text: string }) {
   );
 }
 
+/** Mensagem de erro de campo na identidade da casa; some quando o campo volta a ser válido. */
+export function FieldError(props: { id?: string; message?: string }) {
+  return (
+    <Show when={props.message}>
+      <span class="field-error" id={props.id} role="alert">
+        {props.message}
+      </span>
+    </Show>
+  );
+}
+
 export interface Option {
   value: string;
   label: string;
@@ -62,8 +88,10 @@ export function Picker(props: {
   options: Option[];
   onChange: (value: string) => void;
   placeholder?: string;
+  error?: string;
 }) {
   const [open, setOpen] = createSignal(false);
+  const errorId = createUniqueId();
   const current = () =>
     props.options.find((o) => o.value === props.value)?.label ??
     props.placeholder ??
@@ -77,6 +105,8 @@ export function Picker(props: {
           class="picker-btn"
           aria-haspopup="listbox"
           aria-expanded={open()}
+          aria-invalid={props.error ? "true" : undefined}
+          aria-describedby={props.error ? errorId : undefined}
           onClick={() => setOpen(!open())}
         >
           <span>{current()}</span>
@@ -103,12 +133,19 @@ export function Picker(props: {
           </span>
         </Show>
       </span>
+      <FieldError id={errorId} message={props.error} />
     </label>
   );
 }
 
-export function DateField(props: { label: string; value: string; onChange: (v: string) => void }) {
+export function DateField(props: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+}) {
   const [open, setOpen] = createSignal(false);
+  const errorId = createUniqueId();
   const base = () => {
     const d = props.value ? new Date(`${props.value}T12:00:00`) : new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -141,6 +178,8 @@ export function DateField(props: { label: string; value: string; onChange: (v: s
           class="picker-btn"
           aria-haspopup="dialog"
           aria-expanded={open()}
+          aria-invalid={props.error ? "true" : undefined}
+          aria-describedby={props.error ? errorId : undefined}
           onClick={() => {
             setCursor(base());
             setOpen(!open());
@@ -174,6 +213,7 @@ export function DateField(props: { label: string; value: string; onChange: (v: s
                 {(d) => (
                   <button
                     type="button"
+                    aria-pressed={iso(d) === props.value}
                     class={`cal-day${iso(d) === props.value ? " active" : ""}${d.getMonth() !== cursor().getMonth() ? " dim" : ""}`}
                     onClick={() => {
                       props.onChange(iso(d));
@@ -188,6 +228,7 @@ export function DateField(props: { label: string; value: string; onChange: (v: s
           </span>
         </Show>
       </span>
+      <FieldError id={errorId} message={props.error} />
     </label>
   );
 }

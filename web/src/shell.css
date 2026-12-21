@@ -71,6 +71,7 @@
   color: var(--on-field-muted);
 }
 .rail nav {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -115,6 +116,8 @@
   padding: 8px 2px 7px;
   background: none;
   border: 0;
+  position: relative;
+  z-index: 1;
   border-radius: 10px;
   color: inherit;
   cursor: pointer;
@@ -126,9 +129,28 @@
   background: rgba(242, 245, 238, 0.09);
   color: var(--on-field);
 }
-.rail-item.active {
-  background: var(--on-field);
+.rail-item.active,
+.rail-item.active:hover {
+  background: transparent;
   color: var(--sage-deep);
+}
+.rail-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  border-radius: 10px;
+  background: var(--on-field);
+  pointer-events: none;
+  will-change: transform;
+}
+.rail-pill.ready {
+  transition: transform 250ms var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-pill.ready {
+    transition: none;
+  }
 }
 .rail-item :focus-visible,
 .rail :focus-visible {
@@ -147,20 +169,6 @@
 }
 .rail-item.active .rail-label {
   font-weight: 600;
-}
-.rail-count {
-  position: absolute;
-  top: -6px;
-  right: -10px;
-  min-width: 17px;
-  padding: 0 4px;
-  border-radius: 9px;
-  background: #e0b45c;
-  color: #2c2208;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 17px;
-  text-align: center;
 }
 .user-menu {
   position: relative;

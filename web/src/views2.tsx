@@ -2,7 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import { api, brl, fmtDay, parseMoney, post, put } from "./api";
 import { tr } from "./lang";
 import type { Data, Notify } from "./types";
-import { Avatar, Info, Modal, Picker } from "./ui";
+import { Avatar, Info, Modal, Picker, useBusy } from "./ui";
 
 export function Records(props: { data: Data; reload: () => Promise<void>; notify: Notify }) {
   const [patientId, setPatientId] = createSignal("");
@@ -55,7 +55,8 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
     reader.readAsDataURL(file);
   };
   let fileInput: HTMLInputElement | undefined;
-  const save = async () => {
+  const [saving, guard] = useBusy();
+  const save = guard(async () => {
     try {
       await post("/api/records", form());
       setOpen(false);
@@ -70,7 +71,7 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
     } catch (e) {
       props.notify((e as Error).message, true);
     }
-  };
+  });
   const download = async (recordId: string) => {
     try {
       const data = await api<{ name: string; data: string }>(`/api/records/${recordId}/attachment`);
@@ -243,7 +244,7 @@ export function Records(props: { data: Data; reload: () => Promise<void>; notify
             <button type="button" class="btn ghost" onClick={() => setOpen(false)}>
               {tr("Cancelar", "Cancel", "Cancelar")}
             </button>
-            <button type="button" class="btn primary" onClick={save}>
+            <button type="button" class="btn primary" disabled={saving()} onClick={save}>
               {tr("Salvar", "Save", "Guardar")}
             </button>
           </div>

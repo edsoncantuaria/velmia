@@ -5,7 +5,7 @@ import ChevronRight from "lucide-solid/icons/chevron-right";
 import { post, put, todayLocal } from "./api";
 import { locale, tr } from "./lang";
 import type { Appointment, Data, Notify } from "./types";
-import { Info } from "./ui";
+import { Info, useBusy } from "./ui";
 import { DayGrid, DayList, type GridColumn, type SlotClick } from "./agenda-grid";
 import { AppointmentForm, defaultEnd } from "./agenda-form";
 import { dayRange, toMinutes } from "./agenda-layout";
@@ -45,6 +45,7 @@ export function Agenda(props: {
   const [profFilter, setProfFilter] = createSignal("all");
   const [groupBy, setGroupBy] = createSignal<"professional" | "room">("professional");
   const [menuOpen, setMenuOpen] = createSignal(false);
+  const [tried, setTried] = createSignal(false);
 
   const open = (apt?: Appointment, prefill: Record<string, string> = {}) => {
     const start = prefill.start ?? (apt ? apt.startsAt.slice(11) : "08:00");
@@ -61,6 +62,7 @@ export function Agenda(props: {
       fitIn: apt?.fitIn ? "sim" : "nao",
       notes: apt?.notes ?? "",
     });
+    setTried(false);
     setEditing(apt ?? {});
     if (apt) props.onOpenAppointment?.();
   };
@@ -69,7 +71,8 @@ export function Agenda(props: {
       start: slot.start,
       [groupBy() === "professional" ? "professionalId" : "roomId"]: slot.column.id,
     });
-  const save = async () => {
+  const [saving, guard] = useBusy();
+  const save = guard(async () => {
     const f = form();
     const payload = {
       patientId: f.patientId,
@@ -98,9 +101,10 @@ export function Agenda(props: {
       );
       await props.reload();
     } catch (e) {
+      setTried(true);
       props.notify((e as Error).message, true);
     }
-  };
+  });
   const remind = async () => {
     try {
       await post(`/api/appointments/${editing()!.id}/remind`, {});
@@ -329,6 +333,8 @@ export function Agenda(props: {
           onRemind={remind}
           onClose={() => setEditing(null)}
           onSave={save}
+          saving={saving()}
+          showErrors={tried()}
         />
       </Show>
     </section>

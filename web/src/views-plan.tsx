@@ -50,6 +50,8 @@ export function Report(props: { notify: Notify }) {
     const base = r.totals.attended + r.totals.noShows;
     return base ? (r.totals.attended / base) * 100 : 0;
   };
+  const barLabel = (row: ReportData["byProfessional"][number]) =>
+    `${row.professionalName}: ${row.attended} ${tr("de", "of", "de")} ${row.attended + row.noShows} ${tr("consultas", "visits", "consultas")}`;
   const pct = (value: number) => `${value.toFixed(0).replace(".", ",")}%`;
   return (
     <section>
@@ -115,7 +117,9 @@ export function Report(props: { notify: Notify }) {
                       class={`bar${attendance(row) < averageAttendance() ? " below" : ""}`}
                       style={{ height: `${Math.max(attendance(row), 2)}%` }}
                       tabindex="0"
-                      title={`${row.professionalName}: ${row.attended} ${tr("de", "of", "de")} ${row.attended + row.noShows} ${tr("consultas", "visits", "consultas")}`}
+                      role="img"
+                      data-tip={barLabel(row)}
+                      aria-label={barLabel(row)}
                     />
                     <span class="bar-name">{row.professionalName}</span>
                   </div>

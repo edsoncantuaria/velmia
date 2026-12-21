@@ -1,6 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import { post } from "./api";
 import { t, type Lang } from "./i18n";
+import { useBusy } from "./ui";
 
 type Mode = "login" | "register" | "forgot" | "reset";
 
@@ -14,7 +15,10 @@ export function AuthSheet(props: {
   const [mode, setMode] = createSignal<Mode>(resetToken ? "reset" : "login");
   const [form, setForm] = createSignal({ clinicName: "", name: "", email: "", password: "" });
   const set = (key: string) => (value: string) => setForm({ ...form(), [key]: value });
-  const submit = async () => {
+  const [sending, guard] = useBusy();
+  const [failed, setFailed] = createSignal(false);
+  const empty = (key: "email" | "password") => failed() && !form()[key].trim();
+  const submit = guard(async () => {
     try {
       if (mode() === "register") await post("/api/auth/register", form());
       else if (mode() === "login")
@@ -33,9 +37,10 @@ export function AuthSheet(props: {
       }
       await props.onAuth();
     } catch (e) {
+      setFailed(true);
       props.notify((e as Error).message, true);
     }
-  };
+  });
   const title = () =>
     ({
       register: t(props.lang, "authRegisterTitle"),
@@ -92,6 +97,7 @@ export function AuthSheet(props: {
             <span>{t(props.lang, "emailLabel")}</span>
             <input
               type="email"
+              aria-invalid={empty("email") ? "true" : undefined}
               autocomplete="email"
               value={form().email}
               onInput={(e) => set("email")(e.currentTarget.value)}
@@ -103,13 +109,14 @@ export function AuthSheet(props: {
             <span>{t(props.lang, "passwordLabel")}</span>
             <input
               type="password"
+              aria-invalid={empty("password") ? "true" : undefined}
               autocomplete={mode() === "login" ? "current-password" : "new-password"}
               value={form().password}
               onInput={(e) => set("password")(e.currentTarget.value)}
             />
           </label>
         </Show>
-        <button type="submit" class="btn primary auth-submit">
+        <button type="submit" class="btn primary auth-submit" disabled={sending()}>
           {cta()}
         </button>
       </form>

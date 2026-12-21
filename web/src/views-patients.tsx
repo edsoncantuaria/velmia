@@ -2,7 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import { fmtDay, post, put } from "./api";
 import { tr } from "./lang";
 import type { Data, Notify, Patient, Professional } from "./types";
-import { Avatar, DateField, Info, Modal, PhotoField, Picker, RowMenu, StatusDot } from "./ui";
+import { Avatar, DateField, Info, Modal, PhotoField, Picker, RowMenu, StatusDot, useBusy } from "./ui";
 
 export function Patients(props: { data: Data; reload: () => Promise<void>; notify: Notify }) {
   const [query, setQuery] = createSignal("");
@@ -23,7 +23,8 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
     setEditing(patient ?? {});
   };
   const set = (key: string) => (value: string) => setForm({ ...form(), [key]: value });
-  const save = async () => {
+  const [saving, guard] = useBusy();
+  const save = guard(async () => {
     try {
       const current = editing();
       if (current?.id) await put(`/api/patients/${current.id}`, form());
@@ -34,7 +35,7 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
     } catch (e) {
       props.notify((e as Error).message, true);
     }
-  };
+  });
   const filtered = () =>
     props.data.patients.filter((p) => p.name.toLowerCase().includes(query().toLowerCase()));
   return (
@@ -167,7 +168,7 @@ export function Patients(props: { data: Data; reload: () => Promise<void>; notif
             <button type="button" class="btn ghost" onClick={() => setEditing(null)}>
               {tr("Cancelar", "Cancel", "Cancelar")}
             </button>
-            <button type="button" class="btn primary" onClick={save}>
+            <button type="button" class="btn primary" disabled={saving()} onClick={save}>
               {tr("Salvar", "Save", "Guardar")}
             </button>
           </div>
@@ -194,7 +195,8 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
     setEditing(prof ?? {});
   };
   const set = (key: string) => (value: string) => setForm({ ...form(), [key]: value });
-  const save = async () => {
+  const [saving, guard] = useBusy();
+  const save = guard(async () => {
     const payload = { ...form(), active: form().active === "sim" };
     try {
       const current = editing();
@@ -206,8 +208,8 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
     } catch (e) {
       props.notify((e as Error).message, true);
     }
-  };
-  const saveRoom = async () => {
+  });
+  const saveRoom = guard(async () => {
     try {
       await post("/api/rooms", room());
       setRoom({ name: "", kind: "" });
@@ -216,7 +218,7 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
     } catch (e) {
       props.notify((e as Error).message, true);
     }
-  };
+  });
   return (
     <section>
       <div class="toolbar">
@@ -317,7 +319,7 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
             placeholder={tr("Consultório", "Exam room", "Consultorio")}
           />
         </label>
-        <button type="button" class="btn ghost" onClick={saveRoom}>
+        <button type="button" class="btn ghost" disabled={saving()} onClick={saveRoom}>
           {tr("Adicionar sala", "Add room", "Añadir sala")}
         </button>
       </div>
@@ -379,7 +381,7 @@ export function Team(props: { data: Data; reload: () => Promise<void>; notify: N
             <button type="button" class="btn ghost" onClick={() => setEditing(null)}>
               {tr("Cancelar", "Cancel", "Cancelar")}
             </button>
-            <button type="button" class="btn primary" onClick={save}>
+            <button type="button" class="btn primary" disabled={saving()} onClick={save}>
               {tr("Salvar", "Save", "Guardar")}
             </button>
           </div>

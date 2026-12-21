@@ -32,7 +32,7 @@ export function LanguagePicker(props: { value: string; label: string; onChange: 
         type="button"
         class="lang-btn"
         aria-label={`${props.label}: ${current().name}`}
-        title={current().name}
+        data-tip={current().name}
         aria-haspopup="listbox"
         aria-expanded={open()}
         onClick={() => setOpen(!open())}
@@ -50,7 +50,7 @@ export function LanguagePicker(props: { value: string; label: string; onChange: 
                 role="option"
                 aria-selected={o.value === props.value}
                 aria-label={o.name}
-                title={o.name}
+                data-tip={o.name}
                 class={o.value === props.value ? "lang-opt active" : "lang-opt"}
                 onClick={() => {
                   props.onChange(o.value);

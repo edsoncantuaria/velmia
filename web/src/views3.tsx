@@ -11,6 +11,7 @@ import {
   Picker,
   RowMenu,
   StatusDot,
+  useBusy,
   type RowMenuItem,
 } from "./ui";
 import { ReceiptModal } from "./bill-receipt";
@@ -37,7 +38,8 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
     });
     setModal({ kind, bill });
   };
-  const save = async () => {
+  const [saving, guard] = useBusy();
+  const save = guard(async () => {
     const current = modal();
     if (!current) return;
     try {
@@ -63,12 +65,12 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
     } catch (e) {
       props.notify((e as Error).message, true);
     }
-  };
+  });
   const glosaAct = async (glosaId: string, kind: string) => {
     setForm({ ...form(), appeal: "", outcome: "revertida" });
     setModal({ kind: `${kind}:${glosaId}` });
   };
-  const saveGlosa = async () => {
+  const saveGlosa = guard(async () => {
     const current = modal();
     if (!current) return;
     const [kind, glosaId] = current.kind.split(":");
@@ -81,7 +83,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
     } catch (e) {
       props.notify((e as Error).message, true);
     }
-  };
+  });
   const totals = () => ({
     open: props.data.bills.reduce((s, b) => s + b.balanceCents, 0),
     received: props.data.bills.reduce((s, b) => s + b.paidCents, 0),
@@ -394,6 +396,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
             <button
               type="button"
               class="btn primary"
+              disabled={saving()}
               onClick={() => (modal()!.kind.includes(":") ? saveGlosa() : save())}
             >
               {tr("Salvar", "Save", "Guardar")}
