@@ -72,3 +72,13 @@ npm run screenshots
 ## Produção
 
 `npm run build` gera `dist/` (servidor) e `dist-web/` (front). Rode `node dist/main.js` atrás do seu proxy HTTPS, com `DATABASE_PATH` em volume persistente e as variáveis acima. Faça backup do arquivo SQLite. Em Relatório, o botão de exportação baixa os dados da clínica em JSON (completo) ou CSV (pacientes, consultas, guias); senhas e sessões nunca entram.
+
+## Ecossistema
+
+Funciona completo sozinho. Integração declarada, onde há fluxo real: lead de
+captação entra pelo hub de conversa (Ostiva) e vira paciente/agendamento aqui
+(`lead.criado` → agenda); confirmação, lembrete e cobrança saem como evento
+assinado pelo barramento de webhooks (Nuncia), por exemplo `cobranca.paga`.
+Hoje o produto é conectável pela API HTTP e pelos webhooks assinados de
+pagamento; o conector entre produtos ainda não está implementado e nenhuma
+tela depende dele.
