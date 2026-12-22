@@ -1,5 +1,7 @@
 # Velmia
 
+**[English](README.md) · [Português](README.pt-BR.md) · [Español](README.es.md)**
+
 Medical and dental clinic: schedule by professional and room with conflict locking and fit-ins, patients and professionals with photos, clinical records with notes and attachments, insurers with procedure price tables, claim forms, denials with appeals, receivables, email reminders and period reports.
 
 ![Landing](capturas/landing-1440.png)
