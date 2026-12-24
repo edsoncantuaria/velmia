@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, onCleanup, Show } from "solid-js";
 import { brl, fmtDay, moneyInput, parseMoney, post, todayLocal } from "./api";
 import { tr } from "./lang";
 import type { Bill, Data, Notify } from "./types";
@@ -16,6 +16,10 @@ import {
 } from "./ui";
 import { ReceiptModal } from "./bill-receipt";
 import { statusLabel } from "./status";
+import { MoneyField } from "./masked-input";
+import { reducedMotion } from "./landing-motion";
+import { available, insuranceOfPatient } from "./options";
+import { methodOptions } from "./payment-methods";
 
 export function Billing(props: { data: Data; reload: () => Promise<void>; notify: Notify }) {
   const [modal, setModal] = createSignal<{ kind: string; bill?: Bill } | null>(null);
@@ -25,6 +29,9 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
   const [cancelFor, setCancelFor] = createSignal<Bill | null>(null);
   const [glosasHighlight, setGlosasHighlight] = createSignal(false);
   let glosasHeading: HTMLHeadingElement | undefined;
+  const [query, setQuery] = createSignal("");
+  const [insurer, setInsurer] = createSignal("all");
+  const [situation, setSituation] = createSignal("all");
   const set = (key: string) => (value: string) => setForm({ ...form(), [key]: value });
   const open = (kind: string, bill?: Bill) => {
     setForm({
@@ -32,9 +39,11 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
       reason: "",
       appeal: "",
       outcome: "revertida",
-      patientId: props.data.patients[0]?.id ?? "",
-      insuranceId: "",
+      patientId: available(props.data.patients)[0]?.id ?? "",
+      insuranceId: insuranceOfPatient(props.data, available(props.data.patients)[0]?.id ?? ""),
       dueDate: todayLocal(),
+      paidOn: todayLocal(),
+      method: "",
     });
     setModal({ kind, bill });
   };
@@ -46,6 +55,8 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
       if (current.kind === "receive")
         await post(`/api/bills/${current.bill!.id}/receive`, {
           amountCents: parseMoney(form().amount),
+          paidOn: form().paidOn,
+          method: form().method,
         });
       else if (current.kind === "glosa")
         await post(`/api/bills/${current.bill!.id}/glosa`, {
@@ -89,11 +100,24 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
     received: props.data.bills.reduce((s, b) => s + b.paidCents, 0),
     glossed: props.data.bills.reduce((s, b) => s + b.glossedCents, 0),
   });
-  const visibleBills = () => props.data.bills.filter((b) => !openOnly() || b.balanceCents > 0);
+  const visibleBills = () => {
+    const text = query().trim().toLowerCase();
+    return props.data.bills.filter(
+      (b) =>
+        (!openOnly() || b.balanceCents > 0) &&
+        (insurer() === "all" || b.insuranceId === insurer()) &&
+        (situation() === "all" || b.status === situation()) &&
+        `${b.patientName} ${b.guideNumber}`.toLowerCase().includes(text),
+    );
+  };
+  const filtering = () => Boolean(query().trim()) || insurer() !== "all" || situation() !== "all";
+  let highlightTimer: number | undefined;
+  onCleanup(() => window.clearTimeout(highlightTimer));
   const focusGlosas = () => {
-    glosasHeading?.scrollIntoView({ behavior: "smooth", block: "start" });
+    glosasHeading?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
     setGlosasHighlight(true);
-    setTimeout(() => setGlosasHighlight(false), 1400);
+    window.clearTimeout(highlightTimer);
+    highlightTimer = window.setTimeout(() => setGlosasHighlight(false), 1400);
   };
   const cancelBill = async () => {
     const bill = cancelFor();
@@ -114,7 +138,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
       items.push({ label: tr("Receber", "Receive", "Cobrar"), onClick: () => open("receive", bill) });
       items.push({ label: tr("Glosa", "Denial", "Glosa"), onClick: () => open("glosa", bill) });
     }
-    if (bill.paidCents > 0)
+    if (bill.paidCents > 0 || bill.hasPayments)
       items.push({ label: tr("Recibo", "Receipt", "Recibo"), onClick: () => setReceiptFor(bill.id) });
     if (bill.status !== "cancelada" && bill.paidCents === 0)
       items.push({
@@ -169,7 +193,37 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
             "La guía nace de la atención con el precio de la tabla. Glosa es el corte del convenio: motivo registrado, recurso y decisión con seguimiento.",
           )}
         />
-        <span class="spacer" />
+        <label class="field grow">
+          <span>{tr("Buscar guia", "Search claim", "Buscar guía")}</span>
+          <input
+            type="search"
+            value={query()}
+            onInput={(e) => setQuery(e.currentTarget.value)}
+            placeholder={tr("Paciente ou número", "Patient or number", "Paciente o número")}
+          />
+        </label>
+        <Picker
+          label={tr("Filtrar convênio", "Filter insurer", "Filtrar convenio")}
+          value={insurer()}
+          onChange={setInsurer}
+          options={[
+            { value: "all", label: tr("Todos", "All", "Todos") },
+            { value: "", label: tr("Particular", "Self-pay", "Particular") },
+            ...props.data.insurances.map((i) => ({ value: i.id, label: i.name })),
+          ]}
+        />
+        <Picker
+          label={tr("Situação", "Status", "Situación")}
+          value={situation()}
+          onChange={setSituation}
+          options={[
+            { value: "all", label: tr("Todas", "All", "Todas") },
+            ...["aberta", "vencida", "glosa_parcial", "glosada", "recebida", "cancelada"].map((value) => ({
+              value,
+              label: statusLabel[value],
+            })),
+          ]}
+        />
         <button type="button" class="btn primary" onClick={() => open("new")}>
           {tr("Lançar conta", "Add bill", "Registrar cuenta")}
         </button>
@@ -222,9 +276,15 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
       </div>
       <Show when={!visibleBills().length}>
         <p class="empty">
-          {openOnly()
-            ? tr("Nenhuma guia em aberto.", "No open claims.", "Ninguna guía abierta.")
-            : tr("Nenhuma guia lançada ainda.", "No claims yet.", "Aún no hay guías.")}
+          {filtering()
+            ? tr(
+                "Nenhuma guia com esse filtro.",
+                "No claims match this filter.",
+                "Ninguna guía con ese filtro.",
+              )
+            : openOnly()
+              ? tr("Nenhuma guia em aberto.", "No open claims.", "Ninguna guía abierta.")
+              : tr("Nenhuma guia lançada ainda.", "No claims yet.", "Aún no hay guías.")}
         </p>
       </Show>
       <h2
@@ -234,6 +294,11 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
       >
         {tr("Glosas", "Denials", "Glosas")}
       </h2>
+      <Show when={!props.data.glosas.length}>
+        <p class="empty">
+          {tr("Nenhuma glosa registrada.", "No denials recorded.", "Ninguna glosa registrada.")}
+        </p>
+      </Show>
       <div class="table-wrap">
         <table class="table">
           <thead>
@@ -279,6 +344,10 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
           billId={receiptFor()!}
           onClose={() => setReceiptFor(null)}
           onError={(m) => props.notify(m, true)}
+          onChanged={async () => {
+            await props.reload();
+            props.notify(tr("Recebimento estornado.", "Payment reversed.", "Cobro anulado."));
+          }}
         />
       </Show>
       <Show when={cancelFor()}>
@@ -315,8 +384,10 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
               <Picker
                 label={tr("Paciente", "Patient", "Paciente")}
                 value={form().patientId}
-                onChange={set("patientId")}
-                options={props.data.patients.map((p) => ({ value: p.id, label: p.name }))}
+                onChange={(v) =>
+                  setForm({ ...form(), patientId: v, insuranceId: insuranceOfPatient(props.data, v) })
+                }
+                options={available(props.data.patients).map((p) => ({ value: p.id, label: p.name }))}
               />
               <Picker
                 label={tr("Convênio", "Insurer", "Convenio")}
@@ -324,7 +395,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
                 onChange={set("insuranceId")}
                 options={[
                   { value: "", label: tr("Particular", "Self-pay", "Particular") },
-                  ...props.data.insurances.map((i) => ({ value: i.id, label: i.name })),
+                  ...available(props.data.insurances).map((i) => ({ value: i.id, label: i.name })),
                 ]}
               />
               <DateField
@@ -334,14 +405,24 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
               />
             </Show>
             <Show when={["receive", "glosa", "new"].includes(modal()!.kind)}>
-              <label class="field">
-                <span>{tr("Valor (R$)", "Amount (R$)", "Valor (R$)")}</span>
-                <input
-                  inputMode="decimal"
-                  value={form().amount}
-                  onInput={(e) => set("amount")(e.currentTarget.value)}
-                />
-              </label>
+              <MoneyField
+                label={tr("Valor (R$)", "Amount (R$)", "Valor (R$)")}
+                value={form().amount}
+                onChange={set("amount")}
+              />
+            </Show>
+            <Show when={modal()!.kind === "receive"}>
+              <DateField
+                label={tr("Data do recebimento", "Payment date", "Fecha del cobro")}
+                value={form().paidOn}
+                onChange={set("paidOn")}
+              />
+              <Picker
+                label={tr("Forma de pagamento", "Payment method", "Forma de pago")}
+                value={form().method}
+                onChange={set("method")}
+                options={methodOptions()}
+              />
             </Show>
             <Show when={modal()!.kind === "glosa"}>
               <label class="field wide">

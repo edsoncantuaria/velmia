@@ -193,7 +193,12 @@
   border-bottom: 1px solid var(--border-strong);
   background: var(--bg);
 }
+.day-axis,
+.day-col {
+  grid-row: 2;
+}
 .day-axis {
+  grid-column: 1;
   position: relative;
   color: var(--muted);
   font-size: 12px;

@@ -58,6 +58,8 @@ export function hasConflict(candidate: Slot, existing: Slot[]): Slot | undefined
 }
 export const APPOINTMENT_STATUSES = ["agendado", "confirmado", "atendido", "faltou", "cancelado"] as const;
 
+export const PAYMENT_METHODS = ["", "dinheiro", "pix", "credito", "debito", "transferencia"] as const;
+
 export function billBalance(amountCents: number, paidCents: number, glossedCents: number, canceledAt = "") {
   if (canceledAt) return 0;
   return Math.max(0, amountCents - paidCents - glossedCents);

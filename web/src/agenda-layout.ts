@@ -12,6 +12,13 @@ export interface Placed extends Span {
   lanes: number;
 }
 
+const LAST_END = 19 * 60 + 30;
+/** Novo fim ao mudar o início: mantém a duração que estava (30 min se era inválida), até 19:30. */
+export function shiftEnd(start: string, end: string, nextStart: string): string {
+  const duration = toMinutes(end) - toMinutes(start);
+  return fromMinutes(Math.min(toMinutes(nextStart) + (duration > 0 ? duration : 30), LAST_END));
+}
+
 export const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + m;

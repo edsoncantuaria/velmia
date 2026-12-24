@@ -10,6 +10,7 @@ import "./shell.css";
 import "./views.css";
 import "./agenda.css";
 import "./landing.css";
+import "./feedback.css";
 
 enableMotion();
 render(

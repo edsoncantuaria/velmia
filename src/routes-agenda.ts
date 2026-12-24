@@ -4,27 +4,27 @@ import { str, type Context, type SessionUser } from "./context.js";
 import { APPOINTMENT_STATUSES, hasConflict, type Slot } from "./domain.js";
 import { HttpError, id, nowIso, todaySP, validateAttachment } from "./util.js";
 
+export const APPOINTMENT_COLS = `a.id, a.patient_id AS patientId, a.professional_id AS professionalId,
+  a.room_id AS roomId, a.procedure_id AS procedureId, a.insurance_id AS insuranceId,
+  a.starts_at AS startsAt, a.ends_at AS endsAt, a.status, a.fit_in AS fitIn, a.notes,
+  a.reminder_sent_at AS reminderSentAt, p.name AS patientName, p.photo AS patientPhoto,
+  p.email AS patientEmail, pr.name AS professionalName, pr.photo AS professionalPhoto,
+  pr.specialty, r.name AS roomName, COALESCE(pc.name,'') AS procedureName,
+  COALESCE(i.name,'Particular') AS insuranceName`;
+export const APPOINTMENT_FROM = `FROM appointments a JOIN patients p ON p.id = a.patient_id
+  JOIN professionals pr ON pr.id = a.professional_id JOIN rooms r ON r.id = a.room_id
+  LEFT JOIN procedures pc ON pc.id = a.procedure_id
+  LEFT JOIN insurances i ON i.id = a.insurance_id`;
 export function registerAgenda(app: Hono, ctx: Context) {
   const { db, auth, body, param, own, sendMail, now } = ctx;
   // ---------- Agenda ----------
-  const appointmentCols = `a.id, a.patient_id AS patientId, a.professional_id AS professionalId,
-    a.room_id AS roomId, a.procedure_id AS procedureId, a.insurance_id AS insuranceId,
-    a.starts_at AS startsAt, a.ends_at AS endsAt, a.status, a.fit_in AS fitIn, a.notes,
-    a.reminder_sent_at AS reminderSentAt, p.name AS patientName, p.photo AS patientPhoto,
-    p.email AS patientEmail, pr.name AS professionalName, pr.photo AS professionalPhoto,
-    pr.specialty, r.name AS roomName, COALESCE(pc.name,'') AS procedureName,
-    COALESCE(i.name,'Particular') AS insuranceName`;
-  const appointmentFrom = `FROM appointments a JOIN patients p ON p.id = a.patient_id
-    JOIN professionals pr ON pr.id = a.professional_id JOIN rooms r ON r.id = a.room_id
-    LEFT JOIN procedures pc ON pc.id = a.procedure_id
-    LEFT JOIN insurances i ON i.id = a.insurance_id`;
   app.get("/api/appointments", (c) => {
     const me = auth(c);
     const day = c.req.query("day") ?? todaySP(now());
     return c.json({
       day,
       appointments: db.all(
-        `SELECT ${appointmentCols} ${appointmentFrom}
+        `SELECT ${APPOINTMENT_COLS} ${APPOINTMENT_FROM}
        WHERE a.clinic_id = ? AND substr(a.starts_at,1,10) = ? ORDER BY a.starts_at`,
         me.clinicId,
         day,
@@ -64,6 +64,20 @@ export function registerAgenda(app: Hono, ctx: Context) {
       previous.roomId === input.roomId &&
       previous.startsAt === input.startsAt &&
       previous.endsAt === input.endsAt;
+    // Cadastro arquivado não entra em consulta nova; a consulta antiga que já o usa segue editável.
+    const current = excludeId
+      ? db.get<{ patientId: string; roomId: string }>(
+          "SELECT patient_id AS patientId, room_id AS roomId FROM appointments WHERE id = ?",
+          excludeId,
+        )
+      : undefined;
+    const archived = (table: string, rowId: string) =>
+      db.get<{ archivedAt: string }>(`SELECT archived_at AS archivedAt FROM ${table} WHERE id = ?`, rowId)
+        ?.archivedAt;
+    if (current?.patientId !== input.patientId && archived("patients", input.patientId))
+      throw new HttpError(400, "Esse paciente está arquivado. Reative o cadastro para agendar.");
+    if (current?.roomId !== input.roomId && archived("rooms", input.roomId))
+      throw new HttpError(400, "Essa sala está arquivada. Reative ou escolha outra.");
     // Só horário novo precisa de profissional ativo: consulta antiga de quem saiu segue editável.
     if (!sameSlot) {
       const active = db.get<{ active: number }>(
@@ -137,6 +151,20 @@ export function registerAgenda(app: Hono, ctx: Context) {
     );
     return c.json({ ok: true });
   });
+  /** Lançamento errado pode ser apagado; com guia ou prontuário o caminho é cancelar. */
+  app.delete("/api/appointments/:id", (c) => {
+    const me = auth(c);
+    own("appointments", param(c), me.clinicId);
+    if (db.get("SELECT id FROM bills WHERE appointment_id = ?", param(c)))
+      throw new HttpError(409, "Consulta com guia não pode ser excluída. Mude o status para cancelado.");
+    if (db.get("SELECT id FROM records WHERE appointment_id = ?", param(c)))
+      throw new HttpError(
+        409,
+        "Consulta com prontuário não pode ser excluída. Mude o status para cancelado.",
+      );
+    db.run("DELETE FROM appointments WHERE id = ?", param(c));
+    return c.json({ ok: true });
+  });
   app.post("/api/appointments/:id/remind", async (c) => {
     const me = auth(c);
     const row = db.get<{
@@ -147,7 +175,7 @@ export function registerAgenda(app: Hono, ctx: Context) {
       roomName: string;
     }>(
       `SELECT p.name AS patientName, p.email AS patientEmail, pr.name AS professionalName,
-       a.starts_at AS startsAt, r.name AS roomName ${appointmentFrom}
+       a.starts_at AS startsAt, r.name AS roomName ${APPOINTMENT_FROM}
        WHERE a.id = ? AND a.clinic_id = ?`,
       param(c),
       me.clinicId,
@@ -176,7 +204,7 @@ export function registerAgenda(app: Hono, ctx: Context) {
        FROM records rec JOIN patients p ON p.id = rec.patient_id
        LEFT JOIN professionals pr ON pr.id = rec.professional_id
        WHERE rec.clinic_id = ? AND (? = '' OR rec.patient_id = ?)
-       ORDER BY rec.created_at DESC LIMIT 200`,
+       ORDER BY rec.created_at DESC`,
       me.clinicId,
       patientId,
       patientId,

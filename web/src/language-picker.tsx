@@ -1,4 +1,5 @@
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
+import { useDismiss } from "./layers";
 import { StateChevron } from "./ui";
 import flagBr from "./assets/flags/br.svg";
 import flagUs from "./assets/flags/us.svg";
@@ -14,18 +15,11 @@ export function LanguagePicker(props: { value: string; label: string; onChange: 
   const [open, setOpen] = createSignal(false);
   let rootEl: HTMLDivElement | undefined;
   const current = () => OPTIONS.find((o) => o.value === props.value) ?? OPTIONS[0];
-  const closeOutside = (e: MouseEvent) => {
-    if (rootEl && !rootEl.contains(e.target as Node)) setOpen(false);
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") setOpen(false);
-  };
-  document.addEventListener("mousedown", closeOutside);
-  document.addEventListener("keydown", onKey);
-  onCleanup(() => {
-    document.removeEventListener("mousedown", closeOutside);
-    document.removeEventListener("keydown", onKey);
-  });
+  useDismiss(
+    open,
+    () => setOpen(false),
+    () => [rootEl],
+  );
   return (
     <div class="lang-picker" ref={rootEl}>
       <button

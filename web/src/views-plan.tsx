@@ -1,10 +1,12 @@
-import { createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, on, Show } from "solid-js";
 import { api, brl, fmtDay, moneyInput, parseMoney, post, todayLocal } from "./api";
 import { DataExport } from "./data-export";
 import { locale, tr } from "./lang";
 import { statusLabel } from "./status";
 import type { Charge, Notify, Plan } from "./types";
-import { Avatar, ConfirmModal, DateField, Info, Picker, StatusDot } from "./ui";
+import { Avatar, ConfirmModal, DateField, Info, Picker, StatusDot, useBusy } from "./ui";
+import { LoadState } from "./load-state";
+import { MoneyField } from "./masked-input";
 
 interface ReportData {
   from: string;
@@ -23,6 +25,13 @@ interface ReportData {
   receivedCents: number;
   glossedCents: number;
   openCents: number;
+  byInsurer: {
+    insuranceName: string;
+    bills: number;
+    billedCents: number;
+    glossedCents: number;
+    openCents: number;
+  }[];
 }
 export function Report(props: { notify: Notify }) {
   const first = todayLocal().slice(0, 8) + "01";
@@ -30,14 +39,38 @@ export function Report(props: { notify: Notify }) {
   const [to, setTo] = createSignal(todayLocal());
   const [report, setReport] = createSignal<ReportData | null>(null);
   const [onlyNoShows, setOnlyNoShows] = createSignal(false);
+  const [loading, setLoading] = createSignal(false);
+  const [failure, setFailure] = createSignal("");
+  let latest = 0;
   const load = async () => {
+    const ticket = ++latest;
+    setFailure("");
+    if (from() > to()) {
+      setReport(null);
+      setLoading(false);
+      setFailure(
+        tr(
+          "A data inicial precisa ser anterior ou igual à final.",
+          "The start date must be on or before the end date.",
+          "La fecha inicial debe ser anterior o igual a la final.",
+        ),
+      );
+      return;
+    }
+    setLoading(true);
     try {
-      setReport(await api<ReportData>(`/api/report?from=${from()}&to=${to()}`));
+      const next = await api<ReportData>(`/api/report?from=${from()}&to=${to()}`);
+      if (ticket === latest) setReport(next);
     } catch (e) {
+      if (ticket !== latest) return;
+      setReport(null);
+      setFailure((e as Error).message);
       props.notify((e as Error).message, true);
     }
+    if (ticket === latest) setLoading(false);
   };
-  void load();
+  // As datas na tela são sempre as do relatório mostrado.
+  createEffect(on([from, to], () => void load()));
   const visibleRows = () =>
     (report()?.byProfessional ?? []).filter((row) => !onlyNoShows() || row.noShows > 0);
   const attendance = (row: ReportData["byProfessional"][number]) => {
@@ -58,12 +91,15 @@ export function Report(props: { notify: Notify }) {
       <div class="toolbar">
         <DateField label={tr("De", "From", "Desde")} value={from()} onChange={setFrom} />
         <DateField label={tr("Até", "To", "Hasta")} value={to()} onChange={setTo} />
-        <button type="button" class="btn primary" onClick={load}>
+        <button type="button" class="btn primary" disabled={loading()} onClick={load}>
           {tr("Ver período", "View period", "Ver período")}
         </button>
       </div>
+      <Show when={loading() || failure()}>
+        <LoadState error={failure()} onRetry={load} />
+      </Show>
       <Show when={report()}>
-        <div class="insights">
+        <div class="insights" aria-busy={loading()}>
           <div class="hero-pair">
             <div class="hero-num">
               <span>{tr("Consultas realizadas", "Visits completed", "Consultas realizadas")}</span>
@@ -208,8 +244,39 @@ export function Report(props: { notify: Notify }) {
                 )}
           </p>
         </Show>
+        <Show when={report()!.byInsurer.length}>
+          <h2 class="section-title">
+            {tr("Faturamento por convênio", "Billing by insurer", "Facturación por convenio")}
+          </h2>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>{tr("Convênio", "Insurer", "Convenio")}</th>
+                  <th class="right">{tr("Guias", "Claims", "Guías")}</th>
+                  <th class="right">{tr("Faturado", "Billed", "Facturado")}</th>
+                  <th class="right">{tr("Glosado", "Denied", "Glosado")}</th>
+                  <th class="right">{tr("A receber", "Receivable", "Por cobrar")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <For each={report()!.byInsurer}>
+                  {(row) => (
+                    <tr>
+                      <td>{row.insuranceName}</td>
+                      <td class="right num">{row.bills}</td>
+                      <td class="right num">{brl(row.billedCents)}</td>
+                      <td class="right num">{brl(row.glossedCents)}</td>
+                      <td class="right num">{brl(row.openCents)}</td>
+                    </tr>
+                  )}
+                </For>
+              </tbody>
+            </table>
+          </div>
+        </Show>
       </Show>
-      <DataExport />
+      <DataExport notify={props.notify} />
     </section>
   );
 }
@@ -230,18 +297,23 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
     amount: "",
     installments: "1",
   });
+  const [failure, setFailure] = createSignal("");
   const load = async () => {
+    setFailure("");
     try {
       const next = await api<BillingData>("/api/billing");
       setData(next);
       const plan = next.plans.find((p) => p.key === form().plan) ?? next.plans[1];
-      setForm({ ...form(), amount: moneyInput(plan.priceCents) });
+      // Recarregar não sobrescreve o valor parcial já digitado.
+      if (!form().amount) setForm({ ...form(), amount: moneyInput(plan.priceCents) });
     } catch (e) {
+      if (!data()) setFailure((e as Error).message);
       props.notify((e as Error).message, true);
     }
   };
   void load();
-  const checkout = async () => {
+  const [busy, guard] = useBusy();
+  const checkout = guard(async () => {
     try {
       const result = await post<{ charge: Charge }>("/api/billing/checkout", {
         plan: form().plan,
@@ -249,25 +321,32 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
         amountCents: parseMoney(form().amount),
         installments: Number(form().installments),
       });
-      if (result.charge.checkoutUrl) window.open(result.charge.checkoutUrl, "_blank");
+      const blocked = result.charge.checkoutUrl && !window.open(result.charge.checkoutUrl, "_blank");
       props.notify(
-        result.charge.pixCode
+        blocked
           ? tr(
-              "Cobrança Pix gerada. Copie o código e confirme o pagamento abaixo.",
-              "Pix charge created. Copy the code and confirm the payment below.",
-              "Cobro Pix generado. Copie el código y confirme el pago abajo.",
+              "Cobrança criada, mas o navegador bloqueou a nova janela. Use Abrir checkout na lista.",
+              "Charge created, but the browser blocked the new window. Use Open checkout in the list.",
+              "Cobro creado, pero el navegador bloqueó la ventana. Use Abrir checkout en la lista.",
             )
-          : tr(
-              "Cobrança criada no provedor.",
-              "Charge created with the provider.",
-              "Cobro creado en el proveedor.",
-            ),
+          : result.charge.pixCode
+            ? tr(
+                "Cobrança Pix gerada. Copie o código e confirme o pagamento abaixo.",
+                "Pix charge created. Copy the code and confirm the payment below.",
+                "Cobro Pix generado. Copie el código y confirme el pago abajo.",
+              )
+            : tr(
+                "Cobrança criada no provedor.",
+                "Charge created with the provider.",
+                "Cobro creado en el proveedor.",
+              ),
+        blocked ? "warn" : false,
       );
       await load();
     } catch (e) {
       props.notify((e as Error).message, true);
     }
-  };
+  });
   const [cancelCharge, setCancelCharge] = createSignal<Charge | null>(null);
   const cancelPending = async () => {
     const charge = cancelCharge();
@@ -281,19 +360,35 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
     setCancelCharge(null);
     await load();
   };
-  const confirmPix = async (chargeId: string) => {
+  const copyPix = async (code: string) => {
     try {
-      await post(`/api/billing/charges/${chargeId}/confirm-pix`, {});
-      props.notify(tr("Plano atualizado.", "Plan updated.", "Plan actualizado."));
-      await load();
-      await props.reloadMe();
-    } catch (e) {
-      props.notify((e as Error).message, true);
+      await navigator.clipboard.writeText(code);
+      props.notify(tr("Código Pix copiado.", "Pix code copied.", "Código Pix copiado."));
+    } catch {
+      props.notify(
+        tr(
+          "Não foi possível copiar o código Pix. Libere o acesso à área de transferência.",
+          "Could not copy the Pix code. Allow clipboard access.",
+          "No se pudo copiar el código Pix. Permita el acceso al portapapeles.",
+        ),
+        true,
+      );
     }
   };
+  const confirmPix = (chargeId: string) =>
+    guard(async () => {
+      try {
+        await post(`/api/billing/charges/${chargeId}/confirm-pix`, {});
+        props.notify(tr("Plano atualizado.", "Plan updated.", "Plan actualizado."));
+        await load();
+        await props.reloadMe();
+      } catch (e) {
+        props.notify((e as Error).message, true);
+      }
+    })();
   return (
     <section>
-      <Show when={data()}>
+      <Show when={data()} fallback={<LoadState error={failure()} onRetry={load} />}>
         <div class="summary-strip">
           <div>
             <span>{tr("Plano atual", "Current plan", "Plan actual")}</span>
@@ -381,16 +476,11 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
               },
             ]}
           />
-          <label class="field">
-            <span>
-              {tr("Valor a pagar agora (R$)", "Amount to pay now (R$)", "Valor a pagar ahora (R$)")}
-            </span>
-            <input
-              inputMode="decimal"
-              value={form().amount}
-              onInput={(e) => setForm({ ...form(), amount: e.currentTarget.value })}
-            />
-          </label>
+          <MoneyField
+            label={tr("Valor a pagar agora (R$)", "Amount to pay now (R$)", "Valor a pagar ahora (R$)")}
+            value={form().amount}
+            onChange={(amount) => setForm({ ...form(), amount })}
+          />
           <Picker
             label={tr("Parcelas", "Installments", "Cuotas")}
             value={form().installments}
@@ -400,7 +490,7 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
               label: `${i + 1}x`,
             }))}
           />
-          <button type="button" class="btn primary" onClick={checkout}>
+          <button type="button" class="btn primary" disabled={busy()} onClick={checkout}>
             {tr("Gerar cobrança", "Create charge", "Generar cobro")}
           </button>
         </div>
@@ -432,19 +522,15 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
                     </td>
                     <td class="row-actions">
                       <Show when={charge.pixCode && charge.status === "pending"}>
+                        <button type="button" class="link" onClick={() => void copyPix(charge.pixCode)}>
+                          {tr("Copiar Pix", "Copy Pix", "Copiar Pix")}
+                        </button>
                         <button
                           type="button"
                           class="link"
-                          onClick={() => {
-                            void navigator.clipboard.writeText(charge.pixCode);
-                            props.notify(
-                              tr("Código Pix copiado.", "Pix code copied.", "Código Pix copiado."),
-                            );
-                          }}
+                          disabled={busy()}
+                          onClick={() => confirmPix(charge.id)}
                         >
-                          {tr("Copiar Pix", "Copy Pix", "Copiar Pix")}
-                        </button>
-                        <button type="button" class="link" onClick={() => confirmPix(charge.id)}>
                           {tr("Confirmar pagamento", "Confirm payment", "Confirmar pago")}
                         </button>
                       </Show>

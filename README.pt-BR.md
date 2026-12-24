@@ -29,6 +29,9 @@ Editorial clínica serena: Fraunces (serifa, só em títulos grandes, com uma pa
 ## Funcionalidades
 
 - **Agenda** — grade do dia posicionada pelo horário, uma coluna por profissional (ou por sala), faixa da semana, busca e filtro por profissional, legenda de estados com ícone, marcador de agora, clique no vão livre para agendar, detalhe no modal, encaixe marcado e trava de conflito de profissional ou sala; lista cronológica no celular.
+- **Ficha do paciente e manutenção dos cadastros** — histórico de consultas, evoluções e guias num lugar só; busca por nome, CPF, telefone ou carteirinha; filtros e ordenação; arquivar ou excluir (só sem uso) pacientes, salas, convênios e procedimentos; convênio preenchido pelo cadastro do paciente ao agendar.
+- **Recebimentos** — data e forma de pagamento, estorno com histórico, recibo para impressão, filtros de guias e relatório por convênio e pela data do recebimento.
+- **Minha conta** — editar nome e nome da clínica e trocar a senha estando logado.
 - **Pacientes / Equipe e salas** — cadastro com foto (upload, prévia, troca e remoção), especialidade e registro do profissional.
 - **Prontuários** — evolução, procedimentos feitos e anexo em PDF ou imagem.
 - **Convênios** — convênio com registro ANS e prazo, procedimentos com código e tabela de preços por convênio.

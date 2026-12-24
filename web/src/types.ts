@@ -10,6 +10,7 @@ export interface Patient {
   notes: string;
   photo: string;
   insuranceName: string;
+  archivedAt: string;
 }
 export interface Professional {
   id: string;
@@ -25,18 +26,21 @@ export interface Room {
   id: string;
   name: string;
   kind: string;
+  archivedAt: string;
 }
 export interface Insurance {
   id: string;
   name: string;
   ansCode: string;
   paymentDays: number;
+  archivedAt: string;
 }
 export interface Procedure {
   id: string;
   code: string;
   name: string;
   basePriceCents: number;
+  archivedAt: string;
 }
 export interface InsurancePrice {
   id: string;
@@ -96,6 +100,7 @@ export interface Bill {
   patientName: string;
   patientPhoto: string;
   insuranceName: string;
+  hasPayments: number;
 }
 export interface Glosa {
   id: string;
@@ -138,6 +143,6 @@ export interface Data {
 }
 export type Notify = (
   message: string,
-  isError?: boolean,
+  level?: boolean | "warn",
   action?: { label: string; run: () => void },
 ) => void;

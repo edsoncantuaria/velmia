@@ -1,14 +1,22 @@
-import { createSignal, For, onMount, Show } from "solid-js";
-import { api, post, todayLocal } from "./api";
+import { batch, createSignal, For, onMount, Show } from "solid-js";
+import { api, ApiError, post } from "./api";
 import { t, type Lang } from "./i18n";
 import { lang, setLang, tr } from "./lang";
-import type { Data } from "./types";
+import { createClinicData } from "./clinic-data";
+import { useDismiss } from "./layers";
+import { LoadState } from "./load-state";
+import { createToast, ToastRegion } from "./toast";
 import { Avatar } from "./ui";
 import { Agenda } from "./agenda";
 import { Landing } from "./landing";
 import { BottomNav, NAV, Rail, type View } from "./nav";
-import { Patients, Team } from "./views-patients";
-import { Insurances, Records } from "./views2";
+import { Patients } from "./views-patients";
+import { Records } from "./views2";
+import { Insurances } from "./views-insurances";
+import { Team } from "./views-team";
+import { AccountModal } from "./account-modal";
+import { PatientFile } from "./patient-file";
+import { matchesPatient } from "./options";
 import { Billing } from "./views3";
 import { PlanView, Report } from "./views-plan";
 
@@ -18,120 +26,84 @@ interface Me {
   clinicName: string;
   plan: string;
 }
-const emptyData: Data = {
-  patients: [],
-  professionals: [],
-  rooms: [],
-  insurances: [],
-  procedures: [],
-  prices: [],
-  appointments: [],
-  records: [],
-  bills: [],
-  glosas: [],
-};
-
-/** Toast com ação opcional; fecha sozinho depois de seis segundos. */
-interface ToastState {
-  message: string;
-  error: boolean;
-  actionLabel?: string;
-  action?: () => void;
-}
 
 export default function App() {
   const [me, setMe] = createSignal<Me | null>(null);
   const [loading, setLoading] = createSignal(true);
+  const [bootError, setBootError] = createSignal("");
   const [view, setView] = createSignal<View>("agenda");
-  const [data, setData] = createSignal<Data>(emptyData);
-  const [day, setDay] = createSignal(todayLocal());
-  const [toast, setToast] = createSignal<ToastState | null>(null);
   const [globalQuery, setGlobalQuery] = createSignal("");
-  const notify = (message: string, error = false, action?: { label: string; run: () => void }) => {
-    setToast({ message, error, actionLabel: action?.label, action: action?.run });
-    setTimeout(() => setToast(null), 6000);
-  };
-  const reload = async () => {
-    const [patients, professionals, rooms, insurances, appointments, records, bills] = await Promise.all([
-      api<{ patients: Data["patients"] }>("/api/patients"),
-      api<{ professionals: Data["professionals"] }>("/api/professionals"),
-      api<{ rooms: Data["rooms"] }>("/api/rooms"),
-      api<{
-        insurances: Data["insurances"];
-        procedures: Data["procedures"];
-        prices: Data["prices"];
-      }>("/api/insurances"),
-      api<{ appointments: Data["appointments"] }>(`/api/appointments?day=${day()}`),
-      api<{ records: Data["records"] }>("/api/records"),
-      api<{ bills: Data["bills"]; glosas: Data["glosas"] }>("/api/bills"),
-    ]);
-    setData({
-      patients: patients.patients,
-      professionals: professionals.professionals,
-      rooms: rooms.rooms,
-      insurances: insurances.insurances,
-      procedures: insurances.procedures,
-      prices: insurances.prices,
-      appointments: appointments.appointments,
-      records: records.records,
-      bills: bills.bills,
-      glosas: bills.glosas,
-    });
-  };
+  /** Atalho entre telas: o que a próxima tela deve abrir já preenchido. */
+  const [intent, setIntent] = createSignal({ patientId: "", appointmentId: "" });
+  const [fileOf, setFileOf] = createSignal("");
+  const [account, setAccount] = createSignal(false);
+  const toasts = createToast();
+  const notify = toasts.notify;
+  const clinic = createClinicData((message) => {
+    setMe(null);
+    notify(message, true);
+  });
+  const data = clinic.data;
+  const reload = clinic.reload;
   const loadMe = async () => {
+    setBootError("");
     try {
       setMe(await api<Me>("/api/me"));
-      await reload();
-    } catch {
-      setMe(null);
-    } finally {
-      setLoading(false);
+    } catch (e) {
+      // Só sessão ausente leva à página inicial; falha de rede ou servidor é avisada.
+      if (e instanceof ApiError && e.status === 401) setMe(null);
+      else if (me()) notify((e as Error).message, true);
+      else setBootError((e as Error).message);
     }
+    setLoading(false);
+    if (me()) await reload();
   };
   onMount(loadMe);
-  const changeDay = (next: string) => {
-    setDay(next);
-    void api<{ appointments: Data["appointments"] }>(`/api/appointments?day=${next}`)
-      .then((r) => setData({ ...data(), appointments: r.appointments }))
-      .catch((e: Error) => notify(e.message, true));
-  };
   const changeLang = (next: string) => {
     setLang(next as Lang);
   };
-  const logout = async () => {
-    await post("/api/auth/logout", {});
-    setMe(null);
-    setView("agenda");
+  const go = (next: View) => {
+    setGlobalQuery("");
+    setIntent({ patientId: "", appointmentId: "" });
+    setFileOf("");
+    setView(next);
   };
+  // Em lote: a tela nova já nasce enxergando o atalho.
+  const jump = (next: View, patientId: string, appointmentId = "") =>
+    batch(() => {
+      go(next);
+      setIntent({ patientId, appointmentId });
+    });
+  const logout = async () => {
+    try {
+      await post("/api/auth/logout", {});
+    } catch (e) {
+      notify((e as Error).message, true);
+      return;
+    }
+    setMe(null);
+    clinic.reset();
+    go("agenda");
+  };
+  let search: HTMLDivElement | undefined;
+  useDismiss(
+    () => globalQuery() !== "",
+    () => setGlobalQuery(""),
+    () => [search],
+  );
   const searchResults = () => {
-    const q = globalQuery().trim().toLowerCase();
+    const q = globalQuery().trim();
     if (q.length < 2) return [];
     return data()
-      .patients.filter((patient) => patient.name.toLowerCase().includes(q))
+      .patients.filter((patient) => matchesPatient(patient, q))
       .slice(0, 5);
   };
   const showGlobalSearch = () => view() !== "agenda" && view() !== "patients";
 
   return (
     <div>
-      <Show when={toast()}>
-        <div class={`toast${toast()!.error ? " error" : ""}`} role="status">
-          <span>{toast()!.message}</span>
-          <Show when={toast()!.action}>
-            <button
-              type="button"
-              class="toast-action"
-              onClick={() => {
-                toast()!.action?.();
-                setToast(null);
-              }}
-            >
-              {toast()!.actionLabel}
-            </button>
-          </Show>
-        </div>
-      </Show>
-      <Show when={!loading()} fallback={<p class="loading">{tr("Carregando…", "Loading…", "Cargando…")}</p>}>
+      <ToastRegion {...toasts} />
+      <Show when={!loading() && !bootError()} fallback={<LoadState error={bootError()} onRetry={loadMe} />}>
         <Show
           when={me()}
           fallback={<Landing lang={lang()} changeLang={changeLang} notify={notify} onAuth={loadMe} />}
@@ -140,11 +112,12 @@ export default function App() {
             <Rail
               lang={lang()}
               view={view()}
-              go={setView}
+              go={go}
               name={me()!.name}
               clinic={me()!.clinicName}
               changeLang={changeLang}
               logout={logout}
+              account={() => setAccount(true)}
             />
             <main class="content">
               <header class="content-head">
@@ -153,7 +126,7 @@ export default function App() {
                   <p>{me()!.clinicName}</p>
                 </div>
                 <Show when={showGlobalSearch()}>
-                  <div class="head-search">
+                  <div class="head-search" ref={search}>
                     <input
                       type="search"
                       placeholder={t(lang(), "searchPatient")}
@@ -161,17 +134,22 @@ export default function App() {
                       value={globalQuery()}
                       onInput={(e) => setGlobalQuery(e.currentTarget.value)}
                     />
+                    <Show when={globalQuery().trim().length >= 2 && !searchResults().length}>
+                      <div class="head-search-results">
+                        <p class="empty">
+                          {tr(
+                            "Nenhum paciente encontrado.",
+                            "No patients found.",
+                            "Ningún paciente encontrado.",
+                          )}
+                        </p>
+                      </div>
+                    </Show>
                     <Show when={searchResults().length}>
                       <div class="head-search-results">
                         <For each={searchResults()}>
                           {(patient) => (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setGlobalQuery("");
-                                setView("patients");
-                              }}
-                            >
+                            <button type="button" onClick={() => jump("patients", patient.id)}>
                               <Avatar photo={patient.photo} name={patient.name} />
                               <span>{patient.name}</span>
                             </button>
@@ -182,32 +160,83 @@ export default function App() {
                   </div>
                 </Show>
               </header>
-              <Show when={view() === "agenda"}>
-                <Agenda data={data()} day={day()} setDay={changeDay} reload={reload} notify={notify} />
+              <Show when={clinic.ready() && clinic.error()}>
+                <LoadState
+                  error={`${tr("Dados podem estar desatualizados.", "Data may be out of date.", "Los datos pueden estar desactualizados.")} ${clinic.error()}`}
+                  onRetry={reload}
+                />
               </Show>
-              <Show when={view() === "patients"}>
-                <Patients data={data()} reload={reload} notify={notify} />
-              </Show>
-              <Show when={view() === "team"}>
-                <Team data={data()} reload={reload} notify={notify} />
-              </Show>
-              <Show when={view() === "records"}>
-                <Records data={data()} reload={reload} notify={notify} />
-              </Show>
-              <Show when={view() === "insurances"}>
-                <Insurances data={data()} reload={reload} notify={notify} />
-              </Show>
-              <Show when={view() === "billing"}>
-                <Billing data={data()} reload={reload} notify={notify} />
-              </Show>
-              <Show when={view() === "report"}>
-                <Report notify={notify} />
-              </Show>
-              <Show when={view() === "plan"}>
-                <PlanView notify={notify} reloadMe={loadMe} />
+              <Show when={clinic.ready()} fallback={<LoadState error={clinic.error()} onRetry={reload} />}>
+                <Show when={view() === "agenda"}>
+                  <Agenda
+                    data={data()}
+                    day={clinic.day()}
+                    setDay={clinic.changeDay}
+                    dayLoading={clinic.dayLoading()}
+                    dayError={clinic.dayError()}
+                    reload={reload}
+                    notify={notify}
+                    bookFor={intent().patientId}
+                    onAddNote={(patientId, appointmentId) => jump("records", patientId, appointmentId)}
+                    onPatientFile={setFileOf}
+                  />
+                </Show>
+                <Show when={view() === "patients"}>
+                  <Patients
+                    data={data()}
+                    reload={reload}
+                    notify={notify}
+                    initialFile={intent().patientId}
+                    onBook={(patientId) => jump("agenda", patientId)}
+                    onAddNote={(patientId) => jump("records", patientId)}
+                  />
+                </Show>
+                <Show when={view() === "team"}>
+                  <Team data={data()} reload={reload} notify={notify} />
+                </Show>
+                <Show when={view() === "records"}>
+                  <Records
+                    data={data()}
+                    reload={reload}
+                    notify={notify}
+                    noteFor={intent().patientId ? intent() : undefined}
+                  />
+                </Show>
+                <Show when={view() === "insurances"}>
+                  <Insurances data={data()} reload={reload} notify={notify} />
+                </Show>
+                <Show when={view() === "billing"}>
+                  <Billing data={data()} reload={reload} notify={notify} />
+                </Show>
+                <Show when={view() === "report"}>
+                  <Report notify={notify} />
+                </Show>
+                <Show when={view() === "plan"}>
+                  <PlanView notify={notify} reloadMe={loadMe} />
+                </Show>
               </Show>
             </main>
-            <BottomNav lang={lang()} view={view()} go={setView} changeLang={changeLang} logout={logout} />
+            <BottomNav
+              lang={lang()}
+              view={view()}
+              go={go}
+              changeLang={changeLang}
+              logout={logout}
+              account={() => setAccount(true)}
+            />
+            <Show when={data().patients.find((p) => p.id === fileOf())}>
+              {(patient) => <PatientFile patient={patient()} onClose={() => setFileOf("")} />}
+            </Show>
+            <Show when={account()}>
+              <AccountModal
+                name={me()!.name}
+                clinicName={me()!.clinicName}
+                email={me()!.email}
+                notify={notify}
+                onSaved={loadMe}
+                onClose={() => setAccount(false)}
+              />
+            </Show>
           </div>
         </Show>
       </Show>

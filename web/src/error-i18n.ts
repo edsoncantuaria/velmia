@@ -64,6 +64,48 @@ const FIXED: Record<string, Row> = {
       "This slot is already taken for this professional or room. Pick another time or mark it as a fit-in.",
       "Ese horario ya está ocupado para ese profesional o sala. Elija otro horario o márquelo como encaje.",
     ],
+  "Paciente com consultas, prontuário ou guias não pode ser excluído. Arquive o cadastro.": [
+    "A patient with visits, notes or claims cannot be deleted. Archive the record.",
+    "Un paciente con consultas, historia o guías no se puede eliminar. Archive el registro.",
+  ],
+  "Esse paciente está arquivado. Reative o cadastro para agendar.": [
+    "This patient is archived. Restore the record to book.",
+    "Este paciente está archivado. Reactive el registro para agendar.",
+  ],
+  "Essa sala está arquivada. Reative ou escolha outra.": [
+    "This room is archived. Restore it or pick another.",
+    "Esta sala está archivada. Reactívela o elija otra.",
+  ],
+  "Consulta com guia não pode ser excluída. Mude o status para cancelado.": [
+    "A visit with a claim cannot be deleted. Set it to canceled.",
+    "Una consulta con guía no se puede eliminar. Márquela como cancelada.",
+  ],
+  "Consulta com prontuário não pode ser excluída. Mude o status para cancelado.": [
+    "A visit with clinical notes cannot be deleted. Set it to canceled.",
+    "Una consulta con evolución no se puede eliminar. Márquela como cancelada.",
+  ],
+  "Esse cadastro já foi usado e não pode ser excluído. Arquive.": [
+    "This entry has been used and cannot be deleted. Archive it.",
+    "Este registro ya fue usado y no se puede eliminar. Archívelo.",
+  ],
+  "A data do recebimento não pode ser no futuro.": [
+    "The payment date cannot be in the future.",
+    "La fecha del cobro no puede ser futura.",
+  ],
+  "Recebimento não encontrado.": ["Payment not found.", "Cobro no encontrado."],
+  "Esse recebimento já foi estornado.": [
+    "This payment has already been reversed.",
+    "Ese cobro ya fue anulado.",
+  ],
+  "Só glosa aberta aceita recurso.": [
+    "Only an open denial can be appealed.",
+    "Solo una glosa abierta admite recurso.",
+  ],
+  "Essa glosa já tem decisão registrada.": [
+    "This denial already has a decision.",
+    "Esta glosa ya tiene decisión.",
+  ],
+  "A senha atual não confere.": ["The current password does not match.", "La contraseña actual no coincide."],
   "Consulta não encontrada.": ["Visit not found.", "Consulta no encontrada."],
   "Paciente sem e-mail cadastrado para lembrete.": [
     "Patient has no email on file for reminders.",
@@ -151,6 +193,9 @@ const FIXED: Record<string, Row> = {
 };
 
 const FIELDS: Record<string, Row> = {
+  "data do recebimento": ["payment date", "fecha del cobro"],
+  "forma de pagamento": ["payment method", "forma de pago"],
+  "senha atual": ["current password", "contraseña actual"],
   paciente: ["patient", "paciente"],
   profissional: ["professional", "profesional"],
   sala: ["room", "sala"],

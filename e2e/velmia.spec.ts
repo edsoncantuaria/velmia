@@ -285,3 +285,85 @@ test("controles próprios: sem tooltip nativo, dica própria em hover e foco, Es
   await expect(save).toHaveCSS("cursor", "not-allowed");
   await expect(save).toHaveCSS("opacity", "0.5");
 });
+
+test("cadastros completos: convênio do paciente, ficha, arquivo, estorno e conta", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByLabel("E-mail").fill("capturas@velmia.example.com");
+  await page.getByLabel("Senha").fill("velmia-exemplo-2026");
+  await page.getByRole("button", { name: "Entrar na clínica", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Agenda", exact: true })).toBeVisible();
+  const rail = page.getByRole("navigation", { name: "Principal" }).first();
+  const dialog = page.getByRole("dialog").last();
+
+  // Consulta nova: o convênio e o preço acompanham o paciente escolhido.
+  await page.getByRole("button", { name: "Agendar consulta" }).first().click();
+  await dialog.getByRole("button", { name: /^Paciente/ }).click();
+  await page.getByRole("option", { name: "Carlos Eduardo Melo" }).click();
+  await expect(dialog.getByRole("button", { name: /^Convênio/ })).toContainText("Odonto Exemplo");
+  await dialog.getByRole("button", { name: /^Paciente/ }).click();
+  await page.getByRole("option", { name: "João Pedro Almeida" }).click();
+  await expect(dialog.getByRole("button", { name: /^Convênio/ })).toContainText("Particular");
+  await expect(dialog.getByText(/Valor previsto da guia/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+  // Busca do topo abre a ficha; da ficha sai a consulta já com o paciente.
+  await rail.getByRole("button", { name: "Convênios" }).click();
+  await page.getByLabel("Busca global de paciente").fill("Fernanda");
+  await page
+    .locator(".head-search-results")
+    .getByRole("button", { name: /Fernanda/ })
+    .click();
+  const file = page.getByRole("dialog", { name: "Ficha do paciente" });
+  await expect(file.getByText(/cefaleia/)).toBeVisible();
+  await file.getByRole("button", { name: "Agendar consulta" }).click();
+  await expect(dialog.getByRole("button", { name: /^Paciente/ })).toContainText("Fernanda Rocha");
+  await expect(dialog.getByRole("button", { name: /^Convênio/ })).toContainText("Saúde Exemplo");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+  // Sala sem uso: cria, arquiva e exclui com o modal do sistema.
+  await rail.getByRole("button", { name: "Equipe e salas" }).click();
+  await page.getByLabel("Nome da sala").fill("Sala Temporária");
+  await page.getByRole("button", { name: "Adicionar sala" }).click();
+  const row = page.getByRole("row", { name: /Sala Temporária/ });
+  await row.getByRole("button", { name: "Arquivar" }).click();
+  await expect(row.getByText("Arquivado")).toBeVisible();
+  await row.getByRole("button", { name: "Excluir" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir" }).click();
+  await expect(row).toHaveCount(0);
+
+  // Recebimento estornado volta ao saldo.
+  await rail.getByRole("button", { name: "Faturamento" }).click();
+  await page.getByLabel("Buscar guia").fill("GUIA-00002");
+  await page.getByRole("button", { name: /Ações da guia/ }).click();
+  await page.getByRole("menuitem", { name: "Receber" }).click();
+  await page.getByLabel("Valor (R$)").fill("40,00");
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByText("Faturamento atualizado.")).toBeVisible();
+  await page.getByRole("button", { name: /Ações da guia/ }).click();
+  await page.getByRole("menuitem", { name: "Recibo" }).click();
+  await page.getByRole("button", { name: "Estornar", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Estornar" }).click();
+  await expect(page.getByText("Estornado", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Fechar" }).click();
+
+  // Prontuário liga consulta de outro dia; conta muda o nome da clínica.
+  await rail.getByRole("button", { name: "Prontuários" }).click();
+  await page.getByRole("button", { name: "Registrar evolução" }).click();
+  await dialog.getByRole("button", { name: /^Consulta ligada/ }).click();
+  await expect(page.getByRole("option")).not.toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await page.locator(".user-btn").click();
+  await page.getByRole("menuitem", { name: "Minha conta" }).click();
+  await page.getByLabel("Nome da clínica").fill("Clínica Exemplo Renomeada");
+  await page.getByRole("button", { name: "Salvar dados" }).click();
+  await expect(page.getByText("Conta atualizada.")).toBeVisible();
+  await expect(page.locator(".content-head p")).toHaveText("Clínica Exemplo Renomeada");
+  expect(errors.filter((e) => !/401|503/.test(e))).toEqual([]);
+});

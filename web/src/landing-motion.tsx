@@ -59,6 +59,7 @@ export function CountUp(props: { to: number; duration?: number }) {
     const to = props.to;
     const duration = props.duration ?? 900;
     const t0 = performance.now();
+    cancelAnimationFrame(frame);
     const step = (now: number) => {
       const k = Math.min(1, (now - t0) / duration);
       setValue(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))));

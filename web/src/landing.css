@@ -413,6 +413,9 @@
   html {
     scroll-behavior: smooth;
   }
+  .motion .kicker.in .node {
+    animation: node-in 420ms var(--ease);
+  }
   .motion .blur-word {
     animation: blur-in 760ms var(--ease) both;
     animation-delay: calc(var(--w) * 75ms + 120ms);
@@ -452,6 +455,11 @@
     opacity: 0;
     filter: blur(12px);
     transform: translateY(10px);
+  }
+}
+@keyframes node-in {
+  from {
+    transform: scale(0.4);
   }
 }
 @keyframes feed-in {

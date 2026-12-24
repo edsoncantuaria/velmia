@@ -29,6 +29,9 @@ Serene editorial clinic look: Fraunces (serif, only in large titles, with one it
 ## Features
 
 - **Schedule** — day grid positioned by time, one column per professional (or per room), week strip, search and filter by professional, status legend with icon, now marker, click on a free slot to book, detail in a modal, marked fit-in and conflict lock for professional or room; chronological list on mobile.
+- **Patient file and records upkeep** — history of visits, notes and claims in one place; search by name, tax ID, phone or card; filters and sorting; archive or delete (only when unused) for patients, rooms, insurers and procedures; insurer filled in from the patient when booking.
+- **Payments** — payment date and method, reversal with history, printable receipt, filters on claims and report by insurer and by date received.
+- **My account** — edit your name and clinic name and change the password while logged in.
 - **Patients / Team and rooms** — registration with photo (upload, preview, replace and remove), specialty and professional council registration.
 - **Clinical records** — progress notes, procedures performed and PDF or image attachment.
 - **Insurers** — insurer with ANS registration and payment term, procedures with code and price table per insurer.

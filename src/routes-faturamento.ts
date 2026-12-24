@@ -1,7 +1,8 @@
 import type { Hono } from "hono";
 import { z } from "zod";
 import { money, str, type Context } from "./context.js";
-import { PLANS, billBalance, billStatus, planOf } from "./domain.js";
+import { loadBillRows } from "./bill-rows.js";
+import { PLANS, PAYMENT_METHODS, planOf } from "./domain.js";
 import {
   CHARGE_COLS,
   createCharge,
@@ -15,39 +16,9 @@ import { HttpError, id, nowIso, todaySP } from "./util.js";
 export function registerFaturamento(app: Hono, ctx: Context) {
   const { db, auth, body, param, own, paymentEnv, now, deps } = ctx;
   // ---------- Faturamento, guias e glosas ----------
-  const billRows = (clinicId: string) => {
-    const today = todaySP(now());
-    const rows = db.all<
-      Record<string, unknown> & {
-        id: string;
-        createdAt: string;
-        amountCents: number;
-        paidCents: number;
-        glossedCents: number;
-        dueDate: string;
-        canceledAt: string;
-        guideNumber: string;
-        paidAt: string;
-        patientName: string;
-        insuranceName: string;
-      }
-    >(
-      `SELECT b.id, b.appointment_id AS appointmentId, b.patient_id AS patientId,
-       b.insurance_id AS insuranceId, b.guide_number AS guideNumber, b.amount_cents AS amountCents,
-       b.paid_cents AS paidCents, b.canceled_at AS canceledAt, b.due_date AS dueDate, b.paid_at AS paidAt, b.created_at AS createdAt,
-       p.name AS patientName, p.photo AS patientPhoto, COALESCE(i.name,'Particular') AS insuranceName,
-       COALESCE((SELECT SUM(g.amount_cents) FROM glosas g WHERE g.bill_id = b.id AND g.status != 'revertida'),0) AS glossedCents
-       FROM bills b JOIN patients p ON p.id = b.patient_id
-       LEFT JOIN insurances i ON i.id = b.insurance_id
-       WHERE b.clinic_id = ? ORDER BY b.due_date DESC`,
-      clinicId,
-    );
-    return rows.map((r) => ({
-      ...r,
-      balanceCents: billBalance(r.amountCents, r.paidCents, r.glossedCents, r.canceledAt),
-      status: billStatus(r.amountCents, r.paidCents, r.glossedCents, r.dueDate, today, r.canceledAt),
-    }));
-  };
+  const billRows = (clinicId: string) => loadBillRows(db, clinicId, todaySP(now()));
+  const glosaStatus = (glosaId: string) =>
+    db.get<{ status: string }>("SELECT status FROM glosas WHERE id = ?", glosaId)!.status;
   app.get("/api/bills", (c) => {
     const me = auth(c);
     return c.json({
@@ -85,7 +56,7 @@ export function registerFaturamento(app: Hono, ctx: Context) {
     if (!apt) throw new HttpError(404, "Atendimento não encontrado.");
     if (apt.status === "cancelado" || apt.status === "faltou")
       throw new HttpError(400, "Consulta cancelada ou com falta não gera guia.");
-    if (db.get("SELECT id FROM bills WHERE appointment_id = ?", input.appointmentId))
+    if (db.get("SELECT id FROM bills WHERE appointment_id = ? AND canceled_at = ''", input.appointmentId))
       throw new HttpError(409, "Esse atendimento já tem guia gerada.");
     const amount = apt.priceCents ?? apt.basePriceCents ?? 0;
     if (amount <= 0)
@@ -149,27 +120,66 @@ export function registerFaturamento(app: Hono, ctx: Context) {
   app.post("/api/bills/:id/receive", async (c) => {
     const me = auth(c);
     own("bills", param(c), me.clinicId);
-    const input = await body(c, z.object({ amountCents: money.min(1) }));
+    const input = await body(
+      c,
+      z.object({
+        amountCents: money.min(1),
+        paidOn: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        method: z.enum(PAYMENT_METHODS).default(""),
+      }),
+    );
     const bill = billRows(me.clinicId).find((b) => b.id === param(c))!;
     if (bill.canceledAt) throw new HttpError(400, "Guia cancelada não recebe pagamento.");
     if (input.amountCents > bill.balanceCents)
       throw new HttpError(400, "Recebimento maior do que o saldo dessa guia não é aceito.");
-    const paidOn = todaySP(now());
+    const today = todaySP(now());
+    const paidOn = input.paidOn ?? today;
+    if (paidOn > today) throw new HttpError(400, "A data do recebimento não pode ser no futuro.");
     db.tx(() => {
       db.run(
-        "UPDATE bills SET paid_cents = paid_cents + ?, paid_at = ? WHERE id = ?",
+        "UPDATE bills SET paid_cents = paid_cents + ?, paid_at = MAX(paid_at, ?) WHERE id = ?",
         input.amountCents,
         paidOn,
         param(c),
       );
       db.run(
-        "INSERT INTO bill_payments (id, clinic_id, bill_id, amount_cents, paid_on, created_at) VALUES (?,?,?,?,?,?)",
+        `INSERT INTO bill_payments (id, clinic_id, bill_id, amount_cents, paid_on, method, created_at)
+         VALUES (?,?,?,?,?,?,?)`,
         id("pay"),
         me.clinicId,
         param(c),
         input.amountCents,
         paidOn,
+        input.method,
         nowIso(),
+      );
+    });
+    return c.json({ ok: true });
+  });
+  /** Estorno: o lançamento continua no histórico, marcado, e o valor volta ao saldo. */
+  app.post("/api/bill-payments/:id/reverse", (c) => {
+    const me = auth(c);
+    const payment = db.get<{ billId: string; amountCents: number; reversedAt: string }>(
+      `SELECT bill_id AS billId, amount_cents AS amountCents, reversed_at AS reversedAt
+       FROM bill_payments WHERE id = ? AND clinic_id = ?`,
+      param(c),
+      me.clinicId,
+    );
+    if (!payment) throw new HttpError(404, "Recebimento não encontrado.");
+    if (payment.reversedAt) throw new HttpError(409, "Esse recebimento já foi estornado.");
+    db.tx(() => {
+      db.run("UPDATE bill_payments SET reversed_at = ? WHERE id = ?", nowIso(), param(c));
+      db.run(
+        `UPDATE bills SET paid_cents = paid_cents - ?,
+         paid_at = CASE WHEN paid_cents - ? <= 0 THEN '' ELSE COALESCE(
+           (SELECT MAX(paid_on) FROM bill_payments WHERE bill_id = bills.id AND reversed_at = ''), paid_at) END
+         WHERE id = ?`,
+        payment.amountCents,
+        payment.amountCents,
+        payment.billId,
       );
     });
     return c.json({ ok: true });
@@ -178,19 +188,27 @@ export function registerFaturamento(app: Hono, ctx: Context) {
     const me = auth(c);
     own("bills", param(c), me.clinicId);
     const bill = billRows(me.clinicId).find((b) => b.id === param(c))!;
-    const payments = db.all<{ id: string; amountCents: number; paidOn: string }>(
-      `SELECT id, amount_cents AS amountCents, paid_on AS paidOn FROM bill_payments
-       WHERE bill_id = ? ORDER BY created_at, rowid`,
+    const payments = db.all<{
+      id: string;
+      amountCents: number;
+      paidOn: string;
+      method: string;
+      reversedAt: string;
+    }>(
+      `SELECT id, amount_cents AS amountCents, paid_on AS paidOn, method, reversed_at AS reversedAt
+       FROM bill_payments WHERE bill_id = ? ORDER BY created_at, rowid`,
       param(c),
     );
     // Guias com valor recebido antes do histórico por parcela entram como uma linha de saldo anterior.
-    const recorded = payments.reduce((sum, p) => sum + p.amountCents, 0);
+    const recorded = payments.reduce((sum, p) => sum + (p.reversedAt ? 0 : p.amountCents), 0);
     const lines = payments.map((p, i) => ({ ...p, number: `${bill.guideNumber}-R${i + 1}` }));
     if (bill.paidCents > recorded)
       lines.unshift({
         id: "previous",
         amountCents: bill.paidCents - recorded,
         paidOn: String(bill.paidAt || bill.createdAt).slice(0, 10),
+        method: "",
+        reversedAt: "",
         number: `${bill.guideNumber}-R0`,
       });
     return c.json({
@@ -253,62 +271,18 @@ export function registerFaturamento(app: Hono, ctx: Context) {
     const me = auth(c);
     own("glosas", param(c), me.clinicId);
     const input = await body(c, z.object({ appeal: z.string().trim().min(3).max(4000) }));
-    db.run(
-      "UPDATE glosas SET appeal = ?, status = 'em_recurso' WHERE id = ? AND status = 'aberta'",
-      input.appeal,
-      param(c),
-    );
+    if (glosaStatus(param(c)) !== "aberta") throw new HttpError(409, "Só glosa aberta aceita recurso.");
+    db.run("UPDATE glosas SET appeal = ?, status = 'em_recurso' WHERE id = ?", input.appeal, param(c));
     return c.json({ ok: true });
   });
   app.post("/api/glosas/:id/resolve", async (c) => {
     const me = auth(c);
     own("glosas", param(c), me.clinicId);
     const input = await body(c, z.object({ outcome: z.enum(["revertida", "mantida"]) }));
+    if (!["aberta", "em_recurso"].includes(glosaStatus(param(c))))
+      throw new HttpError(409, "Essa glosa já tem decisão registrada.");
     db.run("UPDATE glosas SET status = ?, resolved_at = ? WHERE id = ?", input.outcome, nowIso(), param(c));
     return c.json({ ok: true });
-  });
-
-  // ---------- Relatório ----------
-  app.get("/api/report", (c) => {
-    const me = auth(c);
-    const from = c.req.query("from") ?? todaySP(now()).slice(0, 8) + "01";
-    const to = c.req.query("to") ?? todaySP(now());
-    const byProfessional = db.all(
-      `SELECT pr.name AS professionalName, pr.photo AS professionalPhoto, pr.specialty,
-       COUNT(a.id) AS total,
-       SUM(CASE WHEN a.status='atendido' THEN 1 ELSE 0 END) AS attended,
-       SUM(CASE WHEN a.status='faltou' THEN 1 ELSE 0 END) AS noShows,
-       SUM(CASE WHEN a.status='cancelado' THEN 1 ELSE 0 END) AS cancelled
-       FROM appointments a JOIN professionals pr ON pr.id = a.professional_id
-       WHERE a.clinic_id = ? AND substr(a.starts_at,1,10) BETWEEN ? AND ?
-       GROUP BY pr.id ORDER BY total DESC`,
-      me.clinicId,
-      from,
-      to,
-    );
-    const totals = db.get<{ total: number; attended: number; noShows: number }>(
-      `SELECT COUNT(*) AS total,
-       COALESCE(SUM(CASE WHEN status='atendido' THEN 1 ELSE 0 END),0) AS attended,
-       COALESCE(SUM(CASE WHEN status='faltou' THEN 1 ELSE 0 END),0) AS noShows
-       FROM appointments WHERE clinic_id = ? AND substr(starts_at,1,10) BETWEEN ? AND ?`,
-      me.clinicId,
-      from,
-      to,
-    );
-    const bills = billRows(me.clinicId).filter(
-      (b) =>
-        !b.canceledAt && String(b.createdAt).slice(0, 10) >= from && String(b.createdAt).slice(0, 10) <= to,
-    );
-    return c.json({
-      from,
-      to,
-      byProfessional,
-      totals,
-      billedCents: bills.reduce((s, b) => s + b.amountCents, 0),
-      receivedCents: bills.reduce((s, b) => s + b.paidCents, 0),
-      glossedCents: bills.reduce((s, b) => s + b.glossedCents, 0),
-      openCents: bills.reduce((s, b) => s + b.balanceCents, 0),
-    });
   });
 
   // ---------- Plano e cobrança ----------

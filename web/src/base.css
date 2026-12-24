@@ -24,7 +24,7 @@
   --r-tag: 6px;
   --font-ui: "Outfit Variable", Outfit, system-ui, sans-serif;
   --font-display: "Fraunces Variable", Fraunces, Georgia, serif;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 * {
   box-sizing: border-box;
@@ -847,6 +847,8 @@ textarea:-webkit-autofill {
   *::after {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-delay: 0ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }

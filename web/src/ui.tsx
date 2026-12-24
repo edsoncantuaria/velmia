@@ -1,4 +1,13 @@
-import { createEffect, createSignal, createUniqueId, For, onCleanup, Show, type JSX } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  createUniqueId,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+  type JSX,
+} from "solid-js";
 import ChevronDown from "lucide-solid/icons/chevron-down";
 import HeartPulse from "lucide-solid/icons/heart-pulse";
 import ChevronLeft from "lucide-solid/icons/chevron-left";
@@ -8,6 +17,8 @@ import Ellipsis from "lucide-solid/icons/ellipsis";
 import X from "lucide-solid/icons/x";
 import { fmtDay } from "./api";
 import { locale, tr } from "./lang";
+import { useDismiss } from "./layers";
+import { maskDate, parseDate } from "./masks";
 
 /** Trava de envio: ignora cliques enquanto a ação anterior não terminou e expõe `busy` para desabilitar o botão. */
 export function useBusy() {
@@ -47,8 +58,14 @@ export function Logo() {
 
 export function Info(props: { text: string }) {
   const [open, setOpen] = createSignal(false);
+  let root: HTMLSpanElement | undefined;
+  useDismiss(
+    open,
+    () => setOpen(false),
+    () => [root],
+  );
   return (
-    <span class="info">
+    <span class="info" ref={root}>
       <button
         type="button"
         class="info-btn"
@@ -91,13 +108,25 @@ export function Picker(props: {
   error?: string;
 }) {
   const [open, setOpen] = createSignal(false);
+  const [filter, setFilter] = createSignal("");
   const errorId = createUniqueId();
+  let root: HTMLLabelElement | undefined;
+  useDismiss(
+    open,
+    () => setOpen(false),
+    () => [root],
+  );
+  const searchable = () => props.options.length > 8;
+  const shown = () => {
+    const text = filter().trim().toLowerCase();
+    return text ? props.options.filter((o) => o.label.toLowerCase().includes(text)) : props.options;
+  };
   const current = () =>
     props.options.find((o) => o.value === props.value)?.label ??
     props.placeholder ??
     tr("Escolha", "Choose", "Elija");
   return (
-    <label class="field">
+    <label class="field" ref={root}>
       <span>{props.label}</span>
       <span class="picker">
         <button
@@ -107,14 +136,34 @@ export function Picker(props: {
           aria-expanded={open()}
           aria-invalid={props.error ? "true" : undefined}
           aria-describedby={props.error ? errorId : undefined}
-          onClick={() => setOpen(!open())}
+          onClick={() => {
+            setFilter("");
+            setOpen(!open());
+          }}
         >
           <span>{current()}</span>
           <StateChevron open={open()} />
         </button>
         <Show when={open()}>
-          <span class="picker-menu" role="listbox">
-            <For each={props.options}>
+          <span class="picker-menu" role="listbox" onClick={(e) => e.preventDefault()}>
+            <Show when={searchable()}>
+              <input
+                type="search"
+                class="picker-search"
+                autocomplete="off"
+                placeholder={tr("Buscar na lista", "Search the list", "Buscar en la lista")}
+                aria-label={tr("Buscar na lista", "Search the list", "Buscar en la lista")}
+                value={filter()}
+                onInput={(e) => setFilter(e.currentTarget.value)}
+                onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+              />
+              <Show when={!shown().length}>
+                <span class="picker-none">
+                  {tr("Nada encontrado.", "Nothing found.", "Nada encontrado.")}
+                </span>
+              </Show>
+            </Show>
+            <For each={shown()}>
               {(option) => (
                 <button
                   type="button"
@@ -151,6 +200,22 @@ export function DateField(props: {
     return new Date(d.getFullYear(), d.getMonth(), 1);
   };
   const [cursor, setCursor] = createSignal(base());
+  const [typed, setTyped] = createSignal("");
+  let root: HTMLLabelElement | undefined;
+  useDismiss(
+    open,
+    () => setOpen(false),
+    () => [root],
+  );
+  const type = (input: HTMLInputElement) => {
+    const text = maskDate(input.value);
+    input.value = text;
+    setTyped(text);
+    const value = parseDate(text);
+    if (!value) return;
+    props.onChange(value);
+    setCursor(new Date(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, 1));
+  };
   const days = () => {
     const first = cursor();
     const start = new Date(first);
@@ -170,7 +235,7 @@ export function DateField(props: {
     setCursor(d);
   };
   return (
-    <label class="field">
+    <label class="field" ref={root}>
       <span>{props.label}</span>
       <span class="picker">
         <button
@@ -182,6 +247,7 @@ export function DateField(props: {
           aria-describedby={props.error ? errorId : undefined}
           onClick={() => {
             setCursor(base());
+            setTyped("");
             setOpen(!open());
           }}
         >
@@ -189,7 +255,22 @@ export function DateField(props: {
           <StateChevron open={open()} />
         </button>
         <Show when={open()}>
-          <span class="calendar" role="dialog" aria-label={props.label}>
+          <span class="calendar" role="dialog" aria-label={props.label} onClick={(e) => e.preventDefault()}>
+            <input
+              class="date-typed"
+              inputMode="numeric"
+              placeholder={tr("dd/mm/aaaa", "dd/mm/yyyy", "dd/mm/aaaa")}
+              aria-label={tr("Digitar a data", "Type the date", "Escribir la fecha")}
+              aria-invalid={typed().length === 10 && !parseDate(typed()) ? "true" : undefined}
+              value={typed()}
+              onInput={(e) => type(e.currentTarget)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && parseDate(typed())) {
+                  e.preventDefault();
+                  setOpen(false);
+                }
+              }}
+            />
             <span class="calendar-head">
               <button
                 type="button"
@@ -264,6 +345,10 @@ export function PhotoField(props: {
     }
     const reader = new FileReader();
     reader.onload = () => props.onChange(String(reader.result));
+    reader.onerror = () =>
+      props.onError(
+        tr("Não foi possível ler o arquivo.", "Could not read the file.", "No se pudo leer el archivo."),
+      );
     reader.readAsDataURL(file);
   };
   return (
@@ -296,7 +381,10 @@ export function PhotoField(props: {
           accept="image/png,image/jpeg,image/webp"
           hidden
           aria-label={props.label}
-          onChange={(e) => pick(e.currentTarget.files?.[0])}
+          onChange={(e) => {
+            pick(e.currentTarget.files?.[0]);
+            e.currentTarget.value = "";
+          }}
         />
       </div>
     </div>
@@ -326,25 +414,56 @@ export function Avatar(props: { photo: string; name: string }) {
   );
 }
 
+let openModals = 0;
+const FOCUSABLE = "button:not(:disabled), input:not([type=file]), textarea, a[href]";
+
 export function Modal(props: {
   heading: string;
   onClose: () => void;
   children: JSX.Element;
   role?: "dialog" | "alertdialog";
 }) {
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") props.onClose();
+  let dialog: HTMLDivElement | undefined;
+  let pressedOutside = false;
+  const previous = document.activeElement as HTMLElement | null;
+  useDismiss(
+    () => true,
+    () => props.onClose(),
+  );
+  openModals++;
+  document.documentElement.classList.add("modal-open");
+  onMount(() => (dialog?.querySelector<HTMLElement>("[data-autofocus]") ?? dialog)?.focus());
+  onCleanup(() => {
+    if (--openModals === 0) document.documentElement.classList.remove("modal-open");
+    if (previous?.isConnected) previous.focus();
+  });
+  const trapTab = (e: KeyboardEvent) => {
+    if (e.key !== "Tab" || !dialog) return;
+    const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const edge = e.shiftKey ? items[0] : items[items.length - 1];
+    if (document.activeElement !== edge && document.activeElement !== dialog) return;
+    e.preventDefault();
+    (e.shiftKey ? items[items.length - 1] : items[0])?.focus();
   };
-  document.addEventListener("keydown", onKey);
-  onCleanup(() => document.removeEventListener("keydown", onKey));
   return (
-    <div class="overlay" role="presentation" onClick={props.onClose}>
+    <div
+      class="overlay"
+      role="presentation"
+      onPointerDown={(e) => (pressedOutside = e.target === e.currentTarget)}
+      onClick={() => {
+        // Arrastar uma seleção de texto para fora não descarta o formulário.
+        if (pressedOutside) props.onClose();
+      }}
+    >
       <div
+        ref={dialog}
         class="modal"
+        tabindex="-1"
         role={props.role ?? "dialog"}
         aria-modal="true"
         aria-label={props.heading}
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={trapTab}
       >
         <div class="modal-head">
           <h2>{props.heading}</h2>
@@ -369,20 +488,25 @@ export function ConfirmModal(props: {
   message: string;
   confirmLabel: string;
   danger?: boolean;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
   onClose: () => void;
 }) {
+  const [busy, guard] = useBusy();
+  const confirm = guard(async () => {
+    await props.onConfirm();
+  });
   return (
     <Modal heading={props.heading} onClose={props.onClose} role="alertdialog">
       <p class="confirm-text">{props.message}</p>
       <div class="modal-actions">
-        <button type="button" class="btn ghost" onClick={props.onClose}>
+        <button type="button" class="btn ghost" data-autofocus onClick={props.onClose}>
           {tr("Voltar", "Go back", "Volver")}
         </button>
         <button
           type="button"
           class={props.danger ? "btn primary danger" : "btn primary"}
-          onClick={props.onConfirm}
+          disabled={busy()}
+          onClick={confirm}
         >
           {props.confirmLabel}
         </button>
@@ -410,25 +534,20 @@ export function RowMenu(props: { label: string; items: RowMenuItem[] }) {
   const [pos, setPos] = createSignal<{ top: number; right: number }>({ top: 0, right: 0 });
   let wrap: HTMLSpanElement | undefined;
 
+  useDismiss(
+    open,
+    () => setOpen(false),
+    () => [wrap],
+  );
   createEffect(() => {
     if (!open()) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (wrap && !wrap.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
     // O scroll que o próprio toque provoca (alinhar a tabela ao botão) não deve fechar o menu recém-aberto.
     const openedAt = performance.now();
     const onScroll = () => {
       if (performance.now() - openedAt > 250) setOpen(false);
     };
-    document.addEventListener("click", onDocClick);
-    document.addEventListener("keydown", onKey);
     window.addEventListener("scroll", onScroll, true);
     onCleanup(() => {
-      document.removeEventListener("click", onDocClick);
-      document.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", onScroll, true);
     });
   });

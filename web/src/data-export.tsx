@@ -1,8 +1,31 @@
 import { For } from "solid-js";
 import { tr } from "./lang";
+import type { Notify } from "./types";
 
 /** Exportação dos dados da clínica: links diretos para a API, que já responde com download. */
-export function DataExport() {
+export function DataExport(props: { notify: Notify }) {
+  /** Baixa pelo script para que sessão vencida ou falha apareçam, em vez de virar um arquivo de erro. */
+  const download = async (href: string, name: string) => {
+    try {
+      const res = await fetch(href);
+      if (!res.ok) throw new Error(String(res.status));
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      props.notify(
+        tr(
+          "Não foi possível exportar. Confira a conexão ou entre de novo.",
+          "Export failed. Check the connection or log in again.",
+          "No se pudo exportar. Revise la conexión o ingrese de nuevo.",
+        ),
+        true,
+      );
+    }
+  };
   const files = () => [
     {
       href: "/api/export",
@@ -40,7 +63,15 @@ export function DataExport() {
       <div class="toolbar">
         <For each={files()}>
           {(file) => (
-            <a class="btn ghost" href={file.href} download={file.name}>
+            <a
+              class="btn ghost"
+              href={file.href}
+              download={file.name}
+              onClick={(e) => {
+                e.preventDefault();
+                void download(file.href, file.name);
+              }}
+            >
               {file.label}
             </a>
           )}

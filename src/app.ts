@@ -6,7 +6,10 @@ import { PLANS } from "./domain.js";
 import { registerAgenda } from "./routes-agenda.js";
 import { registerCadastros } from "./routes-cadastros.js";
 import { registerExport } from "./routes-export.js";
+import { registerCatalogo } from "./routes-catalogo.js";
+import { registerConta } from "./routes-conta.js";
 import { registerFaturamento } from "./routes-faturamento.js";
+import { registerRelatorio } from "./routes-relatorio.js";
 import { HttpError, hashPassword, id, nowIso, token, verifyPassword } from "./util.js";
 
 export type { AppDeps } from "./context.js";
@@ -31,6 +34,9 @@ const FIELD_LABELS: Record<string, string> = {
   procedureId: "procedimento",
   priceCents: "preço",
   paymentDays: "prazo",
+  paidOn: "data do recebimento",
+  method: "forma de pagamento",
+  currentPassword: "senha atual",
 };
 
 export function createApp(deps: AppDeps) {
@@ -161,9 +167,12 @@ export function createApp(deps: AppDeps) {
     });
   });
 
+  registerConta(app, ctx);
   registerCadastros(app, ctx);
+  registerCatalogo(app, ctx);
   registerAgenda(app, ctx);
   registerFaturamento(app, ctx);
+  registerRelatorio(app, ctx);
   registerExport(app, ctx);
   return app;
 }

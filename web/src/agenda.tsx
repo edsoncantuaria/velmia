@@ -1,14 +1,16 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, onMount, Show } from "solid-js";
 import CalendarPlus from "lucide-solid/icons/calendar-plus";
 import ChevronLeft from "lucide-solid/icons/chevron-left";
 import ChevronRight from "lucide-solid/icons/chevron-right";
 import { post, put, todayLocal } from "./api";
 import { locale, tr } from "./lang";
 import type { Appointment, Data, Notify } from "./types";
-import { Info, useBusy } from "./ui";
+import { DateField, Info, useBusy } from "./ui";
+import { available, insuranceOfPatient } from "./options";
 import { DayGrid, DayList, type GridColumn, type SlotClick } from "./agenda-grid";
 import { AppointmentForm, defaultEnd } from "./agenda-form";
-import { dayRange, toMinutes } from "./agenda-layout";
+import { dayRange, shiftEnd, toMinutes } from "./agenda-layout";
+import { LoadState, loadingText } from "./load-state";
 import { APPOINTMENT_STATES, StatusIcon, statusLabel } from "./status";
 
 const isoOf = (d: Date) =>
@@ -34,10 +36,16 @@ export function Agenda(props: {
   data: Data;
   day: string;
   setDay: (d: string) => void;
+  dayLoading: boolean;
+  dayError: string;
   reload: () => Promise<void>;
   notify: Notify;
   onOpenAppointment?: () => void;
   openSignal?: number;
+  /** Paciente vindo da ficha: a agenda já abre a consulta nova para ele. */
+  bookFor?: string;
+  onAddNote: (patientId: string, appointmentId: string) => void;
+  onPatientFile: (patientId: string) => void;
 }) {
   const [editing, setEditing] = createSignal<Partial<Appointment> | null>(null);
   const [form, setForm] = createSignal<Record<string, string>>({});
@@ -49,12 +57,17 @@ export function Agenda(props: {
 
   const open = (apt?: Appointment, prefill: Record<string, string> = {}) => {
     const start = prefill.start ?? (apt ? apt.startsAt.slice(11) : "08:00");
+    const patientId = apt?.patientId ?? prefill.patientId ?? available(props.data.patients)[0]?.id ?? "";
     setForm({
-      patientId: apt?.patientId ?? props.data.patients[0]?.id ?? "",
-      professionalId: prefill.professionalId ?? apt?.professionalId ?? props.data.professionals[0]?.id ?? "",
-      roomId: prefill.roomId ?? apt?.roomId ?? props.data.rooms[0]?.id ?? "",
-      procedureId: apt?.procedureId ?? props.data.procedures[0]?.id ?? "",
-      insuranceId: apt?.insuranceId ?? "",
+      patientId,
+      professionalId:
+        prefill.professionalId ??
+        apt?.professionalId ??
+        props.data.professionals.find((p) => p.active)?.id ??
+        "",
+      roomId: prefill.roomId ?? apt?.roomId ?? available(props.data.rooms)[0]?.id ?? "",
+      procedureId: apt?.procedureId ?? available(props.data.procedures)[0]?.id ?? "",
+      insuranceId: apt ? apt.insuranceId : insuranceOfPatient(props.data, patientId),
       day: apt ? apt.startsAt.slice(0, 10) : props.day,
       start,
       end: apt ? apt.endsAt.slice(11) : defaultEnd(start),
@@ -63,6 +76,7 @@ export function Agenda(props: {
       notes: apt?.notes ?? "",
     });
     setTried(false);
+    setMenuOpen(false);
     setEditing(apt ?? {});
     if (apt) props.onOpenAppointment?.();
   };
@@ -105,7 +119,8 @@ export function Agenda(props: {
       props.notify((e as Error).message, true);
     }
   });
-  const remind = async () => {
+  const [, guardRemind] = useBusy();
+  const remind = guardRemind(async () => {
     try {
       await post(`/api/appointments/${editing()!.id}/remind`, {});
       props.notify(
@@ -119,16 +134,37 @@ export function Agenda(props: {
     } catch (e) {
       props.notify((e as Error).message, true);
     }
-  };
+  });
   let seenOpenSignal = props.openSignal ?? 0;
   createEffect(() => {
     const signal = props.openSignal ?? 0;
     if (signal > seenOpenSignal) open();
     seenOpenSignal = signal;
   });
-  const set = (key: string) => (value: string) => setForm({ ...form(), [key]: value });
+  const set = (key: string) => (value: string) => {
+    const current = form();
+    // Mudar o início leva o fim junto, mantendo a duração; mudar o fim não mexe no início.
+    const next = { ...current, [key]: value };
+    if (key === "start") next.end = shiftEnd(current.start, current.end, value);
+    // Trocar o paciente traz o convênio do cadastro dele; a escolha continua editável.
+    if (key === "patientId") next.insuranceId = insuranceOfPatient(props.data, value);
+    setForm(next);
+  };
+  const clearFilters = () => {
+    setQuery("");
+    setProfFilter("all");
+  };
 
-  const activeProfs = () => props.data.professionals.filter((p) => p.active);
+  onMount(() => {
+    if (props.bookFor) open(undefined, { patientId: props.bookFor });
+  });
+  // Quem saiu ou foi arquivado ainda aparece nos dias em que tem consulta, para nada sumir da grade.
+  const activeProfs = () =>
+    props.data.professionals.filter(
+      (p) => p.active || props.data.appointments.some((a) => a.professionalId === p.id),
+    );
+  const shownRooms = () =>
+    props.data.rooms.filter((r) => !r.archivedAt || props.data.appointments.some((a) => a.roomId === r.id));
   const filtered = () =>
     props.data.appointments
       .filter(
@@ -149,7 +185,7 @@ export function Agenda(props: {
             photo: p.photo,
             match: (a) => a.professionalId === p.id,
           }))
-      : props.data.rooms.map((r) => ({
+      : shownRooms().map((r) => ({
           id: r.id,
           title: r.name,
           subtitle: r.kind,
@@ -211,6 +247,13 @@ export function Agenda(props: {
           <span class="week-month">{monthLabel()}</span>
         </div>
         <div class="agenda-actions">
+          <span class="agenda-jump">
+            <DateField
+              label={tr("Ir para o dia", "Go to day", "Ir al día")}
+              value={props.day}
+              onChange={props.setDay}
+            />
+          </span>
           <button type="button" class="btn ghost" onClick={() => props.setDay(todayLocal())}>
             {tr("Hoje", "Today", "Hoy")}
           </button>
@@ -247,7 +290,8 @@ export function Agenda(props: {
           aria-pressed={profFilter() === "all"}
           onClick={() => setProfFilter("all")}
         >
-          {tr("Todos", "All", "Todos")} · {props.data.appointments.length}
+          {tr("Todos", "All", "Todos")}
+          {props.dayLoading || props.dayError ? "" : ` · ${props.data.appointments.length}`}
         </button>
         <For each={activeProfs()}>
           {(prof) => (
@@ -270,55 +314,82 @@ export function Agenda(props: {
         />
       </div>
       <Show
-        when={props.data.professionals.length}
+        when={!props.dayLoading && !props.dayError}
         fallback={
-          <p class="empty">
-            {tr(
-              "Cadastre um profissional em Equipe e salas para montar a agenda.",
-              "Add a professional under Team and rooms to build the schedule.",
-              "Registre un profesional en Equipo y salas para armar la agenda.",
-            )}
-          </p>
+          <LoadState
+            label={`${loadingText()}`}
+            error={props.dayError}
+            onRetry={() => props.setDay(props.day)}
+          />
         }
       >
-        <ul class="legend" aria-label={tr("Estados do dia", "Day status", "Estados del día")}>
-          <For each={APPOINTMENT_STATES}>
-            {(status) => (
-              <li class={`state-${status}${countOf(status) === 0 ? " zero" : ""}`}>
-                <StatusIcon status={status} />
-                <span>{statusLabel[status]}</span>
-                <strong class="num">{countOf(status)}</strong>
-              </li>
-            )}
-          </For>
-          <li class={`state-fitin${fitIns() === 0 ? " zero" : ""}`}>
-            <span class="legend-fitin" aria-hidden="true" />
-            <span>{tr("Encaixe", "Fit-in", "Encaje")}</span>
-            <strong class="num">{fitIns()}</strong>
-          </li>
-        </ul>
-        <Show when={filtered().length === 0}>
-          <div class="empty empty-day">
-            <p>{tr("Nenhuma consulta neste dia.", "No visits on this day.", "Ninguna consulta este día.")}</p>
-            <button type="button" class="btn primary" onClick={() => open()}>
-              {tr("Agendar consulta", "Book visit", "Agendar consulta")}
-            </button>
+        <Show
+          when={props.data.professionals.length}
+          fallback={
+            <p class="empty">
+              {tr(
+                "Cadastre um profissional em Equipe e salas para montar a agenda.",
+                "Add a professional under Team and rooms to build the schedule.",
+                "Registre un profesional en Equipo y salas para armar la agenda.",
+              )}
+            </p>
+          }
+        >
+          <ul class="legend" aria-label={tr("Estados do dia", "Day status", "Estados del día")}>
+            <For each={APPOINTMENT_STATES}>
+              {(status) => (
+                <li class={`state-${status}${countOf(status) === 0 ? " zero" : ""}`}>
+                  <StatusIcon status={status} />
+                  <span>{statusLabel[status]}</span>
+                  <strong class="num">{countOf(status)}</strong>
+                </li>
+              )}
+            </For>
+            <li class={`state-fitin${fitIns() === 0 ? " zero" : ""}`}>
+              <span class="legend-fitin" aria-hidden="true" />
+              <span>{tr("Encaixe", "Fit-in", "Encaje")}</span>
+              <strong class="num">{fitIns()}</strong>
+            </li>
+          </ul>
+          <Show when={filtered().length === 0 && props.data.appointments.length > 0}>
+            <div class="empty empty-day">
+              <p>
+                {tr(
+                  "Nenhuma consulta com essa busca ou filtro.",
+                  "No visits match this search or filter.",
+                  "Ninguna consulta con esa búsqueda o filtro.",
+                )}
+              </p>
+              <button type="button" class="btn outline" onClick={clearFilters}>
+                {tr("Limpar filtros", "Clear filters", "Limpiar filtros")}
+              </button>
+            </div>
+          </Show>
+          <Show when={props.data.appointments.length === 0}>
+            <div class="empty empty-day">
+              <p>
+                {tr("Nenhuma consulta neste dia.", "No visits on this day.", "Ninguna consulta este día.")}
+              </p>
+              <button type="button" class="btn primary" onClick={() => open()}>
+                {tr("Agendar consulta", "Book visit", "Agendar consulta")}
+              </button>
+            </div>
+          </Show>
+          <div class="agenda-desktop">
+            <DayGrid
+              columns={columns()}
+              appointments={filtered()}
+              from={range().from}
+              to={range().to}
+              isToday={props.day === todayLocal()}
+              onOpen={(apt) => open(apt)}
+              onSlot={openSlot}
+            />
+          </div>
+          <div class="agenda-list">
+            <DayList appointments={filtered()} onOpen={(apt) => open(apt)} />
           </div>
         </Show>
-        <div class="agenda-desktop">
-          <DayGrid
-            columns={columns()}
-            appointments={filtered()}
-            from={range().from}
-            to={range().to}
-            isToday={props.day === todayLocal()}
-            onOpen={(apt) => open(apt)}
-            onSlot={openSlot}
-          />
-        </div>
-        <div class="agenda-list">
-          <DayList appointments={filtered()} onOpen={(apt) => open(apt)} />
-        </div>
       </Show>
       <Show when={editing()}>
         <AppointmentForm
@@ -335,6 +406,9 @@ export function Agenda(props: {
           onSave={save}
           saving={saving()}
           showErrors={tried()}
+          reminderSentAt={props.data.appointments.find((a) => a.id === editing()?.id)?.reminderSentAt}
+          onAddNote={() => props.onAddNote(editing()!.patientId!, editing()!.id!)}
+          onPatientFile={() => props.onPatientFile(editing()!.patientId!)}
         />
       </Show>
     </section>

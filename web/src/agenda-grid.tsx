@@ -133,10 +133,10 @@ export function DayGrid(props: {
           </For>
         </div>
         <For each={placed()}>
-          {(col) => (
+          {(col, column) => (
             <div
               class="day-col"
-              style={{ height: `${height()}px` }}
+              style={{ height: `${height()}px`, "grid-column": column() + 2 }}
               data-tip-pointer
               data-tip={tr(
                 "Clique em um horário livre para agendar",

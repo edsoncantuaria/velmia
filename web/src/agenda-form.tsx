@@ -1,8 +1,11 @@
-import { Show } from "solid-js";
-import { post } from "./api";
+import { createEffect, createSignal, Show } from "solid-js";
+import { brl, del, fmtDay, post } from "./api";
 import { tr } from "./lang";
 import type { Data, Notify } from "./types";
-import { DateField, Modal, Picker } from "./ui";
+import { ConfirmModal, DateField, Modal, Picker, useBusy } from "./ui";
+import { available, expectedPrice } from "./options";
+import { Disclosure } from "./disclosure";
+import { useDismiss } from "./layers";
 import { statusLabel, APPOINTMENT_STATES } from "./status";
 
 /** Horários de 10 em 10 minutos, 07:00–19:30. */
@@ -30,13 +33,50 @@ export function AppointmentForm(props: {
   onSave: () => void;
   saving: boolean;
   showErrors: boolean;
+  reminderSentAt?: string;
+  onAddNote?: () => void;
+  onPatientFile?: () => void;
 }) {
   const f = () => props.form;
   const missing = (key: string) =>
     props.showErrors && !f()[key]
       ? tr("Escolha uma opção.", "Choose an option.", "Elija una opción.")
       : undefined;
-  const makeBill = async () => {
+  // Ao editar, o status é a mudança mais comum; na consulta nova ele já vem certo e fica recolhido.
+  const [more, setMore] = createSignal(Boolean(props.appointmentId));
+  createEffect(() => {
+    if (props.showErrors) setMore(true);
+  });
+  let menu: HTMLSpanElement | undefined;
+  useDismiss(
+    () => props.menuOpen,
+    () => props.setMenuOpen(false),
+    () => [menu],
+  );
+  const [confirmDelete, setConfirmDelete] = createSignal(false);
+  const claim = () =>
+    props.appointmentId
+      ? props.data.bills.find((b) => b.appointmentId === props.appointmentId && b.status !== "cancelada")
+      : undefined;
+  const price = () => expectedPrice(props.data, f().insuranceId, f().procedureId);
+  const priceSource = () =>
+    price().fromTable
+      ? `${tr("tabela", "price list", "tabla")} ${props.data.insurances.find((i) => i.id === f().insuranceId)?.name}`
+      : tr("valor particular", "self-pay price", "valor particular");
+  const remove = async () => {
+    try {
+      await del(`/api/appointments/${props.appointmentId}`);
+      setConfirmDelete(false);
+      props.notify(tr("Consulta excluída.", "Visit deleted.", "Consulta eliminada."));
+      props.onClose();
+      await props.reload();
+    } catch (err) {
+      setConfirmDelete(false);
+      props.notify((err as Error).message, true);
+    }
+  };
+  const [, guard] = useBusy();
+  const makeBill = guard(async () => {
     props.setMenuOpen(false);
     try {
       await post("/api/bills/from-appointment", { appointmentId: props.appointmentId });
@@ -47,7 +87,7 @@ export function AppointmentForm(props: {
     } catch (err) {
       props.notify((err as Error).message, true);
     }
-  };
+  });
   return (
     <Modal
       heading={
@@ -63,24 +103,23 @@ export function AppointmentForm(props: {
           value={f().patientId}
           onChange={props.set("patientId")}
           error={missing("patientId")}
-          options={props.data.patients.map((p) => ({ value: p.id, label: p.name }))}
+          options={available(props.data.patients, f().patientId).map((p) => ({ value: p.id, label: p.name }))}
         />
         <Picker
           label={tr("Profissional", "Professional", "Profesional")}
           value={f().professionalId}
           onChange={props.set("professionalId")}
           error={missing("professionalId")}
-          options={props.data.professionals.map((p) => ({
-            value: p.id,
-            label: `${p.name} · ${p.specialty}`,
-          }))}
+          options={props.data.professionals
+            .filter((p) => p.active || p.id === f().professionalId)
+            .map((p) => ({ value: p.id, label: `${p.name} · ${p.specialty}` }))}
         />
         <Picker
           label={tr("Sala", "Room", "Sala")}
           value={f().roomId}
           onChange={props.set("roomId")}
           error={missing("roomId")}
-          options={props.data.rooms.map((r) => ({ value: r.id, label: r.name }))}
+          options={available(props.data.rooms, f().roomId).map((r) => ({ value: r.id, label: r.name }))}
         />
         <Picker
           label={tr("Procedimento", "Procedure", "Procedimiento")}
@@ -88,7 +127,10 @@ export function AppointmentForm(props: {
           onChange={props.set("procedureId")}
           options={[
             { value: "", label: tr("Sem procedimento", "No procedure", "Sin procedimiento") },
-            ...props.data.procedures.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` })),
+            ...available(props.data.procedures, f().procedureId).map((p) => ({
+              value: p.id,
+              label: `${p.code} ${p.name}`,
+            })),
           ]}
         />
         <Picker
@@ -97,7 +139,7 @@ export function AppointmentForm(props: {
           onChange={props.set("insuranceId")}
           options={[
             { value: "", label: tr("Particular", "Self-pay", "Particular") },
-            ...props.data.insurances.map((i) => ({ value: i.id, label: i.name })),
+            ...available(props.data.insurances, f().insuranceId).map((i) => ({ value: i.id, label: i.name })),
           ]}
         />
         <DateField label={tr("Dia", "Day", "Día")} value={f().day} onChange={props.set("day")} />
@@ -105,14 +147,56 @@ export function AppointmentForm(props: {
           label={tr("Início", "Start", "Inicio")}
           value={f().start}
           onChange={props.set("start")}
-          options={times.map((time) => ({ value: time, label: time }))}
+          options={times.slice(0, -1).map((time) => ({ value: time, label: time }))}
         />
         <Picker
           label={tr("Fim", "End", "Fin")}
           value={f().end}
           onChange={props.set("end")}
-          options={times.map((time) => ({ value: time, label: time }))}
+          options={times.filter((time) => time > f().start).map((time) => ({ value: time, label: time }))}
         />
+      </div>
+      <ul class="form-notes">
+        <Show when={claim()}>
+          {(bill) => (
+            <li>
+              {tr("Guia gerada", "Claim created", "Guía generada")}: <strong>{bill().guideNumber}</strong> ·{" "}
+              {brl(bill().amountCents)}
+            </li>
+          )}
+        </Show>
+        <Show when={!claim() && f().procedureId}>
+          <li>
+            {price().cents > 0
+              ? `${tr("Valor previsto da guia", "Expected claim amount", "Valor previsto de la guía")}: ${brl(price().cents)} (${priceSource()})`
+              : tr(
+                  "Procedimento sem preço cadastrado: a guia não poderá ser gerada.",
+                  "This procedure has no price: a claim cannot be created.",
+                  "Procedimiento sin precio: no se podrá generar la guía.",
+                )}
+          </li>
+        </Show>
+        <Show when={props.reminderSentAt}>
+          <li>
+            {tr("Lembrete enviado em", "Reminder sent on", "Recordatorio enviado el")}{" "}
+            {fmtDay(props.reminderSentAt!)}
+          </li>
+        </Show>
+      </ul>
+      <Disclosure
+        title={tr("Status, encaixe e observação", "Status, fit-in and note", "Estado, encaje y observación")}
+        summary={[
+          statusLabel[f().status],
+          f().fitIn === "sim"
+            ? tr("encaixe", "fit-in", "encaje")
+            : tr("horário normal", "regular slot", "horario normal"),
+          f().notes,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        open={more()}
+        onToggle={() => setMore(!more())}
+      >
         <Picker
           label={tr("Status", "Status", "Estado")}
           value={f().status}
@@ -135,10 +219,10 @@ export function AppointmentForm(props: {
           <span>{tr("Observação", "Note", "Observación")}</span>
           <input value={f().notes} onInput={(e) => props.set("notes")(e.currentTarget.value)} />
         </label>
-      </div>
+      </Disclosure>
       <div class="modal-actions">
         <Show when={props.appointmentId}>
-          <span class="menu-wrap">
+          <span class="menu-wrap" ref={menu}>
             <button
               type="button"
               class="btn ghost"
@@ -161,8 +245,31 @@ export function AppointmentForm(props: {
                 >
                   {tr("Enviar lembrete por e-mail", "Send email reminder", "Enviar recordatorio por correo")}
                 </button>
-                <button type="button" role="menuitem" onClick={makeBill}>
-                  {tr("Gerar guia", "Create claim", "Generar guía")}
+                <Show when={!claim()}>
+                  <button type="button" role="menuitem" onClick={makeBill}>
+                    {tr("Gerar guia", "Create claim", "Generar guía")}
+                  </button>
+                </Show>
+                <Show when={props.onAddNote}>
+                  <button type="button" role="menuitem" onClick={() => props.onAddNote!()}>
+                    {tr("Registrar evolução", "Add note", "Registrar evolución")}
+                  </button>
+                </Show>
+                <Show when={props.onPatientFile}>
+                  <button type="button" role="menuitem" onClick={() => props.onPatientFile!()}>
+                    {tr("Ficha do paciente", "Patient file", "Ficha del paciente")}
+                  </button>
+                </Show>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="danger"
+                  onClick={() => {
+                    props.setMenuOpen(false);
+                    setConfirmDelete(true);
+                  }}
+                >
+                  {tr("Excluir consulta", "Delete visit", "Eliminar consulta")}
                 </button>
               </span>
             </Show>
@@ -176,6 +283,20 @@ export function AppointmentForm(props: {
           {tr("Salvar", "Save", "Guardar")}
         </button>
       </div>
+      <Show when={confirmDelete()}>
+        <ConfirmModal
+          heading={tr("Excluir consulta", "Delete visit", "Eliminar consulta")}
+          message={tr(
+            "A consulta sai da agenda e do relatório, sem como desfazer. Para registrar uma desistência, use o status Cancelado.",
+            "The visit leaves the schedule and the report and cannot be restored. To record a cancellation, use the Canceled status.",
+            "La consulta sale de la agenda y del informe, sin poder deshacer. Para registrar una desistencia, use el estado Cancelado.",
+          )}
+          confirmLabel={tr("Excluir consulta", "Delete visit", "Eliminar consulta")}
+          danger
+          onConfirm={remove}
+          onClose={() => setConfirmDelete(false)}
+        />
+      </Show>
     </Modal>
   );
 }

@@ -1,11 +1,13 @@
 import type { Hono } from "hono";
 import { z } from "zod";
-import { money, str, type Context, type SessionUser } from "./context.js";
+import { loadBillRows } from "./bill-rows.js";
+import { str, type Context, type SessionUser } from "./context.js";
 import { planOf } from "./domain.js";
-import { HttpError, id, nowIso, validatePhoto } from "./util.js";
+import { APPOINTMENT_COLS, APPOINTMENT_FROM } from "./routes-agenda.js";
+import { HttpError, id, nowIso, todaySP, validatePhoto } from "./util.js";
 
 export function registerCadastros(app: Hono, ctx: Context) {
-  const { db, auth, body, param, own } = ctx;
+  const { db, auth, body, param, own, now } = ctx;
   // ---------- Cadastros ----------
   app.get("/api/patients", (c) => {
     const me = auth(c);
@@ -13,6 +15,7 @@ export function registerCadastros(app: Hono, ctx: Context) {
       patients: db.all(
         `SELECT p.id, p.name, p.document, p.birth_date AS birthDate, p.phone, p.email,
        p.insurance_id AS insuranceId, p.insurance_card AS insuranceCard, p.notes, p.photo,
+       p.archived_at AS archivedAt,
        COALESCE(i.name,'Particular') AS insuranceName
        FROM patients p LEFT JOIN insurances i ON i.id = p.insurance_id
        WHERE p.clinic_id = ? ORDER BY p.name`,
@@ -81,6 +84,51 @@ export function registerCadastros(app: Hono, ctx: Context) {
       validatePhoto(input.photo),
       param(c),
     );
+    return c.json({ ok: true });
+  });
+
+  app.get("/api/patients/:id/history", (c) => {
+    const me = auth(c);
+    own("patients", param(c), me.clinicId);
+    return c.json({
+      appointments: db.all(
+        `SELECT ${APPOINTMENT_COLS} ${APPOINTMENT_FROM}
+         WHERE a.clinic_id = ? AND a.patient_id = ? ORDER BY a.starts_at DESC`,
+        me.clinicId,
+        param(c),
+      ),
+      records: db.all(
+        `SELECT rec.id, rec.appointment_id AS appointmentId, rec.evolution,
+         rec.procedures_done AS proceduresDone, rec.attachment_name AS attachmentName,
+         rec.created_at AS createdAt, COALESCE(pr.name,'') AS professionalName
+         FROM records rec LEFT JOIN professionals pr ON pr.id = rec.professional_id
+         WHERE rec.clinic_id = ? AND rec.patient_id = ? ORDER BY rec.created_at DESC`,
+        me.clinicId,
+        param(c),
+      ),
+      bills: loadBillRows(db, me.clinicId, todaySP(now())).filter((b) => b.patientId === param(c)),
+    });
+  });
+  app.post("/api/patients/:id/archive", async (c) => {
+    const me = auth(c);
+    own("patients", param(c), me.clinicId);
+    const input = await body(c, z.object({ archived: z.boolean() }));
+    db.run("UPDATE patients SET archived_at = ? WHERE id = ?", input.archived ? nowIso() : "", param(c));
+    return c.json({ ok: true });
+  });
+  /** Só cadastro sem história some de vez; quem já passou pela clínica é arquivado. */
+  app.delete("/api/patients/:id", (c) => {
+    const me = auth(c);
+    own("patients", param(c), me.clinicId);
+    const used = ["appointments", "records", "bills"].some((table) =>
+      db.get(`SELECT id FROM ${table} WHERE patient_id = ?`, param(c)),
+    );
+    if (used)
+      throw new HttpError(
+        409,
+        "Paciente com consultas, prontuário ou guias não pode ser excluído. Arquive o cadastro.",
+      );
+    db.run("DELETE FROM patients WHERE id = ?", param(c));
     return c.json({ ok: true });
   });
 
@@ -155,115 +203,6 @@ export function registerCadastros(app: Hono, ctx: Context) {
       validatePhoto(input.photo),
       input.active ? 1 : 0,
       param(c),
-    );
-    return c.json({ ok: true });
-  });
-
-  app.get("/api/rooms", (c) => {
-    const me = auth(c);
-    return c.json({
-      rooms: db.all("SELECT id, name, kind FROM rooms WHERE clinic_id = ? ORDER BY name", me.clinicId),
-    });
-  });
-  app.post("/api/rooms", async (c) => {
-    const me = auth(c);
-    const input = await body(c, z.object({ name: z.string().trim().min(1).max(120), kind: str(80) }));
-    const roomId = id("rom");
-    db.run(
-      "INSERT INTO rooms (id, clinic_id, name, kind, created_at) VALUES (?,?,?,?,?)",
-      roomId,
-      me.clinicId,
-      input.name,
-      input.kind,
-      nowIso(),
-    );
-    return c.json({ id: roomId }, 201);
-  });
-
-  app.get("/api/insurances", (c) => {
-    const me = auth(c);
-    return c.json({
-      insurances: db.all(
-        `SELECT id, name, ans_code AS ansCode, payment_days AS paymentDays
-        FROM insurances WHERE clinic_id = ? ORDER BY name`,
-        me.clinicId,
-      ),
-      procedures: db.all(
-        `SELECT id, code, name, base_price_cents AS basePriceCents
-        FROM procedures WHERE clinic_id = ? ORDER BY name`,
-        me.clinicId,
-      ),
-      prices: db.all(
-        `SELECT id, insurance_id AS insuranceId, procedure_id AS procedureId, price_cents AS priceCents
-        FROM insurance_prices WHERE clinic_id = ?`,
-        me.clinicId,
-      ),
-    });
-  });
-  app.post("/api/insurances", async (c) => {
-    const me = auth(c);
-    const input = await body(
-      c,
-      z.object({
-        name: z.string().trim().min(2).max(160),
-        ansCode: str(30),
-        paymentDays: z.number().int().min(0).max(365).default(30),
-      }),
-    );
-    const insuranceId = id("ins");
-    db.run(
-      "INSERT INTO insurances (id, clinic_id, name, ans_code, payment_days, created_at) VALUES (?,?,?,?,?,?)",
-      insuranceId,
-      me.clinicId,
-      input.name,
-      input.ansCode,
-      input.paymentDays,
-      nowIso(),
-    );
-    return c.json({ id: insuranceId }, 201);
-  });
-  app.post("/api/procedures", async (c) => {
-    const me = auth(c);
-    const input = await body(
-      c,
-      z.object({
-        code: str(30),
-        name: z.string().trim().min(2).max(200),
-        basePriceCents: money.default(0),
-      }),
-    );
-    const procedureId = id("prc");
-    db.run(
-      "INSERT INTO procedures (id, clinic_id, code, name, base_price_cents, created_at) VALUES (?,?,?,?,?,?)",
-      procedureId,
-      me.clinicId,
-      input.code,
-      input.name,
-      input.basePriceCents,
-      nowIso(),
-    );
-    return c.json({ id: procedureId }, 201);
-  });
-  app.put("/api/insurance-prices", async (c) => {
-    const me = auth(c);
-    const input = await body(
-      c,
-      z.object({
-        insuranceId: z.string().min(1),
-        procedureId: z.string().min(1),
-        priceCents: money,
-      }),
-    );
-    own("insurances", input.insuranceId, me.clinicId);
-    own("procedures", input.procedureId, me.clinicId);
-    db.run(
-      `INSERT INTO insurance_prices (id, clinic_id, insurance_id, procedure_id, price_cents)
-      VALUES (?,?,?,?,?) ON CONFLICT(insurance_id, procedure_id) DO UPDATE SET price_cents = excluded.price_cents`,
-      id("ipr"),
-      me.clinicId,
-      input.insuranceId,
-      input.procedureId,
-      input.priceCents,
     );
     return c.json({ ok: true });
   });

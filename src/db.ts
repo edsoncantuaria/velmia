@@ -48,6 +48,10 @@ CREATE TABLE IF NOT EXISTS bill_payments (id TEXT PRIMARY KEY, clinic_id TEXT NO
 CREATE TABLE IF NOT EXISTS webhook_events (id TEXT PRIMARY KEY, provider TEXT NOT NULL, event_id TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(provider, event_id));
 `);
     this.addColumn("bills", "canceled_at", "TEXT NOT NULL DEFAULT ''");
+    for (const table of ["patients", "rooms", "insurances", "procedures"])
+      this.addColumn(table, "archived_at", "TEXT NOT NULL DEFAULT ''");
+    this.addColumn("bill_payments", "method", "TEXT NOT NULL DEFAULT ''");
+    this.addColumn("bill_payments", "reversed_at", "TEXT NOT NULL DEFAULT ''");
   }
   /** Bancos antigos ganham a coluna sem perder dados; banco novo já nasce sem ela e recebe aqui. */
   private addColumn(table: string, column: string, definition: string) {

@@ -10,7 +10,10 @@ import Receipt from "lucide-solid/icons/receipt";
 import ShieldCheck from "lucide-solid/icons/shield-check";
 import Users from "lucide-solid/icons/users";
 import { t, type Key, type Lang } from "./i18n";
+import { tr } from "./lang";
+import UserRound from "lucide-solid/icons/user-round";
 import { LanguagePicker } from "./language-picker";
+import { useDismiss } from "./layers";
 import { Avatar, Logo } from "./ui";
 
 export type View = "agenda" | "patients" | "team" | "records" | "insurances" | "billing" | "report" | "plan";
@@ -38,21 +41,15 @@ function UserMenu(props: {
   clinic: string;
   changeLang: (v: string) => void;
   logout: () => void;
+  account: () => void;
 }) {
   const [open, setOpen] = createSignal(false);
   let root: HTMLDivElement | undefined;
-  const outside = (e: MouseEvent) => {
-    if (root && !root.contains(e.target as Node)) setOpen(false);
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") setOpen(false);
-  };
-  document.addEventListener("mousedown", outside);
-  document.addEventListener("keydown", onKey);
-  onCleanup(() => {
-    document.removeEventListener("mousedown", outside);
-    document.removeEventListener("keydown", onKey);
-  });
+  useDismiss(
+    open,
+    () => setOpen(false),
+    () => [root],
+  );
   return (
     <div class="user-menu" ref={root}>
       <button
@@ -72,6 +69,18 @@ function UserMenu(props: {
             <small>{props.clinic}</small>
           </p>
           <LanguagePicker label={t(props.lang, "language")} value={props.lang} onChange={props.changeLang} />
+          <button
+            type="button"
+            role="menuitem"
+            class="user-logout"
+            onClick={() => {
+              setOpen(false);
+              props.account();
+            }}
+          >
+            <UserRound size={15} aria-hidden="true" />
+            {tr("Minha conta", "My account", "Mi cuenta")}
+          </button>
           <button type="button" role="menuitem" class="user-logout" onClick={props.logout}>
             <LogOut size={15} aria-hidden="true" />
             {t(props.lang, "logout")}
@@ -89,6 +98,7 @@ export function Rail(
     clinic: string;
     changeLang: (v: string) => void;
     logout: () => void;
+    account: () => void;
   },
 ) {
   let nav: HTMLElement | undefined;
@@ -146,14 +156,24 @@ export function Rail(
         clinic={props.clinic}
         changeLang={props.changeLang}
         logout={props.logout}
+        account={props.account}
       />
     </aside>
   );
 }
 
 /** Barra inferior do celular (quatro destinos + Mais) e a folha com o restante. */
-export function BottomNav(props: NavProps & { changeLang: (v: string) => void; logout: () => void }) {
+export function BottomNav(
+  props: NavProps & { changeLang: (v: string) => void; logout: () => void; account: () => void },
+) {
   const [moreOpen, setMoreOpen] = createSignal(false);
+  let sheet: HTMLDivElement | undefined;
+  let toggle: HTMLButtonElement | undefined;
+  useDismiss(
+    moreOpen,
+    () => setMoreOpen(false),
+    () => [sheet, toggle],
+  );
   const go = (view: View) => {
     setMoreOpen(false);
     props.go(view);
@@ -174,6 +194,7 @@ export function BottomNav(props: NavProps & { changeLang: (v: string) => void; l
           )}
         </For>
         <button
+          ref={toggle}
           type="button"
           class="bottom-item"
           aria-expanded={moreOpen()}
@@ -184,7 +205,7 @@ export function BottomNav(props: NavProps & { changeLang: (v: string) => void; l
         </button>
       </nav>
       <Show when={moreOpen()}>
-        <div class="more-sheet">
+        <div class="more-sheet" ref={sheet}>
           <For each={NAV.slice(4)}>
             {(item) => (
               <button
@@ -204,6 +225,17 @@ export function BottomNav(props: NavProps & { changeLang: (v: string) => void; l
               onChange={props.changeLang}
             />
           </div>
+          <button
+            type="button"
+            class="more-item"
+            onClick={() => {
+              setMoreOpen(false);
+              props.account();
+            }}
+          >
+            <UserRound size={18} aria-hidden="true" />
+            {tr("Minha conta", "My account", "Mi cuenta")}
+          </button>
           <button type="button" class="more-item" onClick={props.logout}>
             <LogOut size={18} aria-hidden="true" />
             {t(props.lang, "logout")}
