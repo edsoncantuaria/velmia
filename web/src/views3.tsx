@@ -1,7 +1,12 @@
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { brl, fmtDay, moneyInput, parseMoney, post, todayLocal } from "./api";
+import { useClinic } from "./clinic-context";
+import { Empty } from "./empty";
 import { tr } from "./lang";
-import type { Bill, Data, Notify } from "./types";
+import { InsurancePicker } from "./picker-catalog";
+import { PatientPicker } from "./picker-patient";
+import { Tabs } from "./tabs";
+import type { Bill, Data } from "./types";
 import {
   Avatar,
   ConfirmModal,
@@ -17,18 +22,19 @@ import {
 import { ReceiptModal } from "./bill-receipt";
 import { statusLabel } from "./status";
 import { MoneyField } from "./masked-input";
-import { reducedMotion } from "./landing-motion";
 import { available, insuranceOfPatient } from "./options";
 import { methodOptions } from "./payment-methods";
 
-export function Billing(props: { data: Data; reload: () => Promise<void>; notify: Notify }) {
+type Tab = "claims" | "denials";
+
+export function Billing() {
+  const clinic = useClinic();
+  const [tab, setTab] = createSignal<Tab>("claims");
   const [modal, setModal] = createSignal<{ kind: string; bill?: Bill } | null>(null);
   const [form, setForm] = createSignal<Record<string, string>>({});
   const [openOnly, setOpenOnly] = createSignal(false);
   const [receiptFor, setReceiptFor] = createSignal<string | null>(null);
   const [cancelFor, setCancelFor] = createSignal<Bill | null>(null);
-  const [glosasHighlight, setGlosasHighlight] = createSignal(false);
-  let glosasHeading: HTMLHeadingElement | undefined;
   const [query, setQuery] = createSignal("");
   const [insurer, setInsurer] = createSignal("all");
   const [situation, setSituation] = createSignal("all");
@@ -39,8 +45,8 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
       reason: "",
       appeal: "",
       outcome: "revertida",
-      patientId: available(props.data.patients)[0]?.id ?? "",
-      insuranceId: insuranceOfPatient(props.data, available(props.data.patients)[0]?.id ?? ""),
+      patientId: available(clinic.data().patients)[0]?.id ?? "",
+      insuranceId: insuranceOfPatient(clinic.data(), available(clinic.data().patients)[0]?.id ?? ""),
       dueDate: todayLocal(),
       paidOn: todayLocal(),
       method: "",
@@ -71,10 +77,10 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
           dueDate: form().dueDate,
         });
       setModal(null);
-      await props.reload();
-      props.notify(tr("Faturamento atualizado.", "Billing updated.", "Facturación actualizada."));
+      await clinic.reload();
+      clinic.notify(tr("Faturamento atualizado.", "Billing updated.", "Facturación actualizada."));
     } catch (e) {
-      props.notify((e as Error).message, true);
+      clinic.notify((e as Error).message, true);
     }
   });
   const glosaAct = async (glosaId: string, kind: string) => {
@@ -89,47 +95,41 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
       if (kind === "appeal") await post(`/api/glosas/${glosaId}/appeal`, { appeal: form().appeal });
       else await post(`/api/glosas/${glosaId}/resolve`, { outcome: form().outcome });
       setModal(null);
-      await props.reload();
-      props.notify(tr("Glosa atualizada.", "Denial updated.", "Glosa actualizada."));
+      await clinic.reload();
+      clinic.notify(tr("Glosa atualizada.", "Denial updated.", "Glosa actualizada."));
     } catch (e) {
-      props.notify((e as Error).message, true);
+      clinic.notify((e as Error).message, true);
     }
   });
   const totals = () => ({
-    open: props.data.bills.reduce((s, b) => s + b.balanceCents, 0),
-    received: props.data.bills.reduce((s, b) => s + b.paidCents, 0),
-    glossed: props.data.bills.reduce((s, b) => s + b.glossedCents, 0),
+    open: clinic.data().bills.reduce((s, b) => s + b.balanceCents, 0),
+    received: clinic.data().bills.reduce((s, b) => s + b.paidCents, 0),
+    glossed: clinic.data().bills.reduce((s, b) => s + b.glossedCents, 0),
   });
   const visibleBills = () => {
     const text = query().trim().toLowerCase();
-    return props.data.bills.filter(
-      (b) =>
-        (!openOnly() || b.balanceCents > 0) &&
-        (insurer() === "all" || b.insuranceId === insurer()) &&
-        (situation() === "all" || b.status === situation()) &&
-        `${b.patientName} ${b.guideNumber}`.toLowerCase().includes(text),
-    );
+    return clinic
+      .data()
+      .bills.filter(
+        (b) =>
+          (!openOnly() || b.balanceCents > 0) &&
+          (insurer() === "all" || b.insuranceId === insurer()) &&
+          (situation() === "all" || b.status === situation()) &&
+          `${b.patientName} ${b.guideNumber}`.toLowerCase().includes(text),
+      );
   };
   const filtering = () => Boolean(query().trim()) || insurer() !== "all" || situation() !== "all";
-  let highlightTimer: number | undefined;
-  onCleanup(() => window.clearTimeout(highlightTimer));
-  const focusGlosas = () => {
-    glosasHeading?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
-    setGlosasHighlight(true);
-    window.clearTimeout(highlightTimer);
-    highlightTimer = window.setTimeout(() => setGlosasHighlight(false), 1400);
-  };
   const cancelBill = async () => {
     const bill = cancelFor();
     if (!bill) return;
     try {
       await post(`/api/bills/${bill.id}/cancel`, {});
       setCancelFor(null);
-      await props.reload();
-      props.notify(tr("Guia cancelada.", "Claim canceled.", "Guía cancelada."));
+      await clinic.reload();
+      clinic.notify(tr("Guia cancelada.", "Claim canceled.", "Guía cancelada."));
     } catch (e) {
       setCancelFor(null);
-      props.notify((e as Error).message, true);
+      clinic.notify((e as Error).message, true);
     }
   };
   const billItems = (bill: Bill): RowMenuItem[] => {
@@ -174,7 +174,7 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
           <span>{tr("A receber", "Receivable", "Por cobrar")}</span>
           <strong>{brl(totals().open)}</strong>
         </button>
-        <button type="button" class="kpi-badge" onClick={focusGlosas}>
+        <button type="button" class="kpi-badge" onClick={() => setTab("denials")}>
           <span class="dot dot-glosada" aria-hidden="true" />
           <span>{tr("Glosado", "Denied", "Glosado")}</span>
           <strong>{brl(totals().glossed)}</strong>
@@ -185,168 +185,193 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
           </span>
         </span>
       </div>
-      <div class="toolbar">
-        <Info
-          text={tr(
-            "A guia nasce do atendimento com o preço da tabela. Glosa é o corte do convênio: motivo registrado, recurso e decisão acompanhada.",
-            "The claim comes from the visit at the table price. A denial is the insurer's cut: reason logged, appeal and decision tracked.",
-            "La guía nace de la atención con el precio de la tabla. Glosa es el corte del convenio: motivo registrado, recurso y decisión con seguimiento.",
-          )}
-        />
-        <label class="field grow">
-          <span>{tr("Buscar guia", "Search claim", "Buscar guía")}</span>
-          <input
-            type="search"
-            value={query()}
-            onInput={(e) => setQuery(e.currentTarget.value)}
-            placeholder={tr("Paciente ou número", "Patient or number", "Paciente o número")}
-          />
-        </label>
-        <Picker
-          label={tr("Filtrar convênio", "Filter insurer", "Filtrar convenio")}
-          value={insurer()}
-          onChange={setInsurer}
-          options={[
-            { value: "all", label: tr("Todos", "All", "Todos") },
-            { value: "", label: tr("Particular", "Self-pay", "Particular") },
-            ...props.data.insurances.map((i) => ({ value: i.id, label: i.name })),
-          ]}
-        />
-        <Picker
-          label={tr("Situação", "Status", "Situación")}
-          value={situation()}
-          onChange={setSituation}
-          options={[
-            { value: "all", label: tr("Todas", "All", "Todas") },
-            ...["aberta", "vencida", "glosa_parcial", "glosada", "recebida", "cancelada"].map((value) => ({
-              value,
-              label: statusLabel[value],
-            })),
-          ]}
-        />
-        <button type="button" class="btn primary" onClick={() => open("new")}>
-          {tr("Lançar conta", "Add bill", "Registrar cuenta")}
-        </button>
-      </div>
-      <div class="table-wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>{tr("Guia", "Claim", "Guía")}</th>
-              <th>{tr("Paciente", "Patient", "Paciente")}</th>
-              <th>{tr("Convênio", "Insurer", "Convenio")}</th>
-              <th>{tr("Vencimento", "Due date", "Vencimiento")}</th>
-              <th class="right">{tr("Valor", "Amount", "Valor")}</th>
-              <th class="right">{tr("Recebido", "Received", "Recibido")}</th>
-              <th class="right">{tr("Saldo", "Balance", "Saldo")}</th>
-              <th>{tr("Situação", "Status", "Situación")}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            <For each={visibleBills()}>
-              {(bill) => (
-                <tr>
-                  <td class="num">{bill.guideNumber}</td>
-                  <td>
-                    <span class="person">
-                      <Avatar photo={bill.patientPhoto} name={bill.patientName} />
-                      {bill.patientName}
-                    </span>
-                  </td>
-                  <td>{bill.insuranceName}</td>
-                  <td class="num">{fmtDay(bill.dueDate)}</td>
-                  <td class="right num">{brl(bill.amountCents)}</td>
-                  <td class="right num">{brl(bill.paidCents)}</td>
-                  <td class="right num">{brl(bill.balanceCents)}</td>
-                  <td>
-                    <StatusDot status={bill.status} label={statusLabel[bill.status] ?? bill.status} />
-                  </td>
-                  <td class="row-actions">
-                    <RowMenu
-                      label={`${tr("Ações da guia", "Claim actions", "Acciones de la guía")} ${bill.guideNumber}`}
-                      items={billItems(bill)}
-                    />
-                  </td>
-                </tr>
-              )}
-            </For>
-          </tbody>
-        </table>
-      </div>
-      <Show when={!visibleBills().length}>
-        <p class="empty">
-          {filtering()
-            ? tr(
-                "Nenhuma guia com esse filtro.",
-                "No claims match this filter.",
-                "Ninguna guía con ese filtro.",
-              )
-            : openOnly()
-              ? tr("Nenhuma guia em aberto.", "No open claims.", "Ninguna guía abierta.")
-              : tr("Nenhuma guia lançada ainda.", "No claims yet.", "Aún no hay guías.")}
-        </p>
-      </Show>
-      <h2
-        id="glosas"
-        ref={glosasHeading}
-        class={glosasHighlight() ? "section-title highlight" : "section-title"}
+      <Tabs
+        label={tr("Faturamento", "Billing", "Facturación")}
+        items={[
+          { key: "claims", label: tr("Guias", "Claims", "Guías") },
+          { key: "denials", label: tr("Glosas", "Denials", "Glosas") },
+        ]}
+        active={tab()}
+        onChange={setTab}
       >
-        {tr("Glosas", "Denials", "Glosas")}
-      </h2>
-      <Show when={!props.data.glosas.length}>
-        <p class="empty">
-          {tr("Nenhuma glosa registrada.", "No denials recorded.", "Ninguna glosa registrada.")}
-        </p>
-      </Show>
-      <div class="table-wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>{tr("Guia", "Claim", "Guía")}</th>
-              <th>{tr("Motivo", "Reason", "Motivo")}</th>
-              <th class="right">{tr("Valor", "Amount", "Valor")}</th>
-              <th>{tr("Situação", "Status", "Situación")}</th>
-              <th>{tr("Recurso", "Appeal", "Recurso")}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            <For each={props.data.glosas}>
-              {(glosa) => (
-                <tr>
-                  <td class="num">{glosa.guideNumber}</td>
-                  <td>{glosa.reason}</td>
-                  <td class="right num">{brl(glosa.amountCents)}</td>
-                  <td>
-                    <StatusDot
-                      status={glosa.status === "revertida" ? "confirmado" : "faltou"}
-                      label={statusLabel[glosa.status]}
-                    />
-                  </td>
-                  <td>{glosa.appeal || "—"}</td>
-                  <td class="row-actions">
-                    <Show when={glosaItems(glosa).length > 0}>
-                      <RowMenu
-                        label={`${tr("Ações da glosa", "Denial actions", "Acciones de la glosa")} ${glosa.guideNumber}`}
-                        items={glosaItems(glosa)}
-                      />
-                    </Show>
-                  </td>
-                </tr>
+        <Show when={tab() === "claims"}>
+          <div class="toolbar">
+            <Info
+              text={tr(
+                "A guia nasce do atendimento com o preço da tabela. Glosa é o corte do convênio: motivo registrado, recurso e decisão acompanhada.",
+                "The claim comes from the visit at the table price. A denial is the insurer's cut: reason logged, appeal and decision tracked.",
+                "La guía nace de la atención con el precio de la tabla. Glosa es el corte del convenio: motivo registrado, recurso y decisión con seguimiento.",
               )}
-            </For>
-          </tbody>
-        </table>
-      </div>
+            />
+            <label class="field grow">
+              <span>{tr("Buscar guia", "Search claim", "Buscar guía")}</span>
+              <input
+                type="search"
+                value={query()}
+                onInput={(e) => setQuery(e.currentTarget.value)}
+                placeholder={tr("Paciente ou número", "Patient or number", "Paciente o número")}
+              />
+            </label>
+            <InsurancePicker
+              label={tr("Filtrar convênio", "Filter insurer", "Filtrar convenio")}
+              value={insurer()}
+              onChange={setInsurer}
+              includeArchived
+              extra={[
+                { value: "all", label: tr("Todos", "All", "Todos") },
+                { value: "", label: tr("Particular", "Self-pay", "Particular") },
+              ]}
+            />
+            <Picker
+              label={tr("Situação", "Status", "Situación")}
+              value={situation()}
+              onChange={setSituation}
+              options={[
+                { value: "all", label: tr("Todas", "All", "Todas") },
+                ...["aberta", "vencida", "glosa_parcial", "glosada", "recebida", "cancelada"].map(
+                  (value) => ({
+                    value,
+                    label: statusLabel[value],
+                  }),
+                ),
+              ]}
+            />
+            <button type="button" class="btn primary" onClick={() => open("new")}>
+              {tr("Lançar conta", "Add bill", "Registrar cuenta")}
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>{tr("Guia", "Claim", "Guía")}</th>
+                  <th>{tr("Paciente", "Patient", "Paciente")}</th>
+                  <th>{tr("Convênio", "Insurer", "Convenio")}</th>
+                  <th>{tr("Vencimento", "Due date", "Vencimiento")}</th>
+                  <th class="right">{tr("Valor", "Amount", "Valor")}</th>
+                  <th class="right">{tr("Recebido", "Received", "Recibido")}</th>
+                  <th class="right">{tr("Saldo", "Balance", "Saldo")}</th>
+                  <th>{tr("Situação", "Status", "Situación")}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                <For each={visibleBills()}>
+                  {(bill) => (
+                    <tr>
+                      <td class="num">{bill.guideNumber}</td>
+                      <td>
+                        <span class="person">
+                          <Avatar photo={bill.patientPhoto} name={bill.patientName} />
+                          {bill.patientName}
+                        </span>
+                      </td>
+                      <td>{bill.insuranceName}</td>
+                      <td class="num">{fmtDay(bill.dueDate)}</td>
+                      <td class="right num">{brl(bill.amountCents)}</td>
+                      <td class="right num">{brl(bill.paidCents)}</td>
+                      <td class="right num">{brl(bill.balanceCents)}</td>
+                      <td>
+                        <StatusDot status={bill.status} label={statusLabel[bill.status] ?? bill.status} />
+                      </td>
+                      <td class="row-actions">
+                        <RowMenu
+                          label={`${tr("Ações da guia", "Claim actions", "Acciones de la guía")} ${bill.guideNumber}`}
+                          items={billItems(bill)}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </For>
+              </tbody>
+            </table>
+          </div>
+          <Show when={!visibleBills().length}>
+            <Empty
+              text={
+                filtering()
+                  ? tr(
+                      "Nenhuma guia com esse filtro.",
+                      "No claims match this filter.",
+                      "Ninguna guía con ese filtro.",
+                    )
+                  : openOnly()
+                    ? tr("Nenhuma guia em aberto.", "No open claims.", "Ninguna guía abierta.")
+                    : tr("Nenhuma guia lançada ainda.", "No claims yet.", "Aún no hay guías.")
+              }
+              action={
+                filtering() || openOnly()
+                  ? undefined
+                  : tr("Lançar a primeira conta", "Add the first bill", "Registrar la primera cuenta")
+              }
+              onAction={() => open("new")}
+            />
+          </Show>
+        </Show>
+        <Show when={tab() === "denials"}>
+          <Show when={!clinic.data().glosas.length}>
+            <Empty
+              text={tr(
+                "Nenhuma glosa registrada. Ela é lançada no menu da guia.",
+                "No denials recorded. Add one from a claim's menu.",
+                "Ninguna glosa registrada. Se registra en el menú de la guía.",
+              )}
+              action={tr("Ver guias", "View claims", "Ver guías")}
+              onAction={() => setTab("claims")}
+            />
+          </Show>
+          <Show when={clinic.data().glosas.length}>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>{tr("Guia", "Claim", "Guía")}</th>
+                    <th>{tr("Motivo", "Reason", "Motivo")}</th>
+                    <th class="right">{tr("Valor", "Amount", "Valor")}</th>
+                    <th>{tr("Situação", "Status", "Situación")}</th>
+                    <th>{tr("Recurso", "Appeal", "Recurso")}</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  <For each={clinic.data().glosas}>
+                    {(glosa) => (
+                      <tr>
+                        <td class="num">{glosa.guideNumber}</td>
+                        <td>{glosa.reason}</td>
+                        <td class="right num">{brl(glosa.amountCents)}</td>
+                        <td>
+                          <StatusDot
+                            status={glosa.status === "revertida" ? "confirmado" : "faltou"}
+                            label={statusLabel[glosa.status]}
+                          />
+                        </td>
+                        <td>{glosa.appeal || "—"}</td>
+                        <td class="row-actions">
+                          <Show when={glosaItems(glosa).length > 0}>
+                            <RowMenu
+                              label={`${tr("Ações da glosa", "Denial actions", "Acciones de la glosa")} ${glosa.guideNumber}`}
+                              items={glosaItems(glosa)}
+                            />
+                          </Show>
+                        </td>
+                      </tr>
+                    )}
+                  </For>
+                </tbody>
+              </table>
+            </div>
+          </Show>
+        </Show>
+      </Tabs>
       <Show when={receiptFor()}>
         <ReceiptModal
           billId={receiptFor()!}
           onClose={() => setReceiptFor(null)}
-          onError={(m) => props.notify(m, true)}
+          onError={(m) => clinic.notify(m, true)}
           onChanged={async () => {
-            await props.reload();
-            props.notify(tr("Recebimento estornado.", "Payment reversed.", "Cobro anulado."));
+            await clinic.reload();
+            clinic.notify(tr("Recebimento estornado.", "Payment reversed.", "Cobro anulado."));
           }}
         />
       </Show>
@@ -381,22 +406,18 @@ export function Billing(props: { data: Data; reload: () => Promise<void>; notify
         >
           <div class="form-grid">
             <Show when={modal()!.kind === "new"}>
-              <Picker
+              <PatientPicker
                 label={tr("Paciente", "Patient", "Paciente")}
                 value={form().patientId}
                 onChange={(v) =>
-                  setForm({ ...form(), patientId: v, insuranceId: insuranceOfPatient(props.data, v) })
+                  setForm({ ...form(), patientId: v, insuranceId: insuranceOfPatient(clinic.data(), v) })
                 }
-                options={available(props.data.patients).map((p) => ({ value: p.id, label: p.name }))}
               />
-              <Picker
+              <InsurancePicker
                 label={tr("Convênio", "Insurer", "Convenio")}
                 value={form().insuranceId}
                 onChange={set("insuranceId")}
-                options={[
-                  { value: "", label: tr("Particular", "Self-pay", "Particular") },
-                  ...available(props.data.insurances).map((i) => ({ value: i.id, label: i.name })),
-                ]}
+                extra={[{ value: "", label: tr("Particular", "Self-pay", "Particular") }]}
               />
               <DateField
                 label={tr("Vencimento", "Due date", "Vencimiento")}

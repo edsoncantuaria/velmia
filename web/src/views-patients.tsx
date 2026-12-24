@@ -1,73 +1,39 @@
 import { createSignal, For, Show } from "solid-js";
-import { fmtDay, post, put } from "./api";
+import { fmtDay } from "./api";
 import { useCatalogActions } from "./catalog-actions";
-import { Disclosure } from "./disclosure";
+import { useClinic } from "./clinic-context";
+import { PatientModal } from "./form-patient";
 import { tr } from "./lang";
-import { CpfField, PhoneField } from "./masked-input";
-import { showCpf, showPhone } from "./masks";
-import { available, matchesPatient } from "./options";
+import { matchesPatient } from "./options";
 import { PatientFile } from "./patient-file";
 import { Phone } from "./phone";
-import type { Data, Notify, Patient } from "./types";
-import { Avatar, DateField, Modal, PhotoField, Picker, RowMenu, useBusy } from "./ui";
+import { InsurancePicker } from "./picker-catalog";
+import type { Patient } from "./types";
+import { Avatar, Picker, RowMenu } from "./ui";
 
 type SortKey = "name" | "insuranceName" | "birthDate";
 
 export function Patients(props: {
-  data: Data;
-  reload: () => Promise<void>;
-  notify: Notify;
   /** Paciente vindo da busca do topo ou da agenda: a ficha já abre. */
   initialFile?: string;
   onBook: (patientId: string) => void;
   onAddNote: (patientId: string) => void;
 }) {
+  const clinic = useClinic();
   const [query, setQuery] = createSignal("");
   const [insurer, setInsurer] = createSignal("all");
   const [situation, setSituation] = createSignal("active");
   const [sort, setSort] = createSignal<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
   const [fileOf, setFileOf] = createSignal(props.initialFile ?? "");
-  const filePatient = () => props.data.patients.find((p) => p.id === fileOf());
-  const catalog = useCatalogActions("patients", props);
-  const [more, setMore] = createSignal(false);
-  const [editing, setEditing] = createSignal<Partial<Patient> | null>(null);
-  const [form, setForm] = createSignal<Record<string, string>>({});
-  const open = (patient?: Patient) => {
-    setForm({
-      name: patient?.name ?? "",
-      document: showCpf(patient?.document ?? ""),
-      birthDate: patient?.birthDate ?? "",
-      phone: showPhone(patient?.phone ?? ""),
-      email: patient?.email ?? "",
-      insuranceId: patient?.insuranceId ?? "",
-      insuranceCard: patient?.insuranceCard ?? "",
-      notes: patient?.notes ?? "",
-      photo: patient?.photo ?? "",
-    });
-    setMore(Boolean(patient?.insuranceId || patient?.insuranceCard || patient?.notes || patient?.photo));
-    setEditing(patient ?? {});
-  };
-  const set = (key: string) => (value: string) => setForm({ ...form(), [key]: value });
-  const [saving, guard] = useBusy();
-  const save = guard(async () => {
-    try {
-      const current = editing();
-      if (current?.id) await put(`/api/patients/${current.id}`, form());
-      else await post("/api/patients", form());
-      setEditing(null);
-      props.notify(tr("Paciente salvo.", "Patient saved.", "Paciente guardado."));
-      await props.reload();
-    } catch (e) {
-      props.notify((e as Error).message, true);
-    }
-  });
-  const insurerName = () =>
-    props.data.insurances.find((i) => i.id === form().insuranceId)?.name ??
-    tr("Particular", "Self-pay", "Particular");
+  const filePatient = () => clinic.data().patients.find((p) => p.id === fileOf());
+  const catalog = useCatalogActions("patients", clinic);
+  const [editing, setEditing] = createSignal<{ item?: Patient } | null>(null);
+  const open = (item?: Patient) => setEditing({ item });
   const filtered = () => {
     const { key, dir } = sort();
-    return props.data.patients
-      .filter(
+    return clinic
+      .data()
+      .patients.filter(
         (p) =>
           matchesPatient(p, query()) &&
           (insurer() === "all" || p.insuranceId === insurer()) &&
@@ -98,14 +64,14 @@ export function Patients(props: {
             placeholder={tr("Nome, CPF ou telefone", "Name, tax ID or phone", "Nombre, CPF o teléfono")}
           />
         </label>
-        <Picker
+        <InsurancePicker
           label={tr("Filtrar convênio", "Filter insurer", "Filtrar convenio")}
           value={insurer()}
           onChange={setInsurer}
-          options={[
+          includeArchived
+          extra={[
             { value: "all", label: tr("Todos", "All", "Todos") },
             { value: "", label: tr("Particular", "Self-pay", "Particular") },
-            ...props.data.insurances.map((i) => ({ value: i.id, label: i.name })),
           ]}
         />
         <Picker
@@ -205,84 +171,7 @@ export function Patients(props: {
         )}
       </Show>
       <Show when={editing()}>
-        <Modal
-          heading={
-            editing()?.id
-              ? tr("Paciente", "Patient", "Paciente")
-              : tr("Cadastrar paciente", "Add patient", "Registrar paciente")
-          }
-          onClose={() => setEditing(null)}
-        >
-          <div class="form-grid">
-            <label class="field wide">
-              <span>{tr("Nome completo", "Full name", "Nombre completo")}</span>
-              <input value={form().name} onInput={(e) => set("name")(e.currentTarget.value)} />
-            </label>
-            <CpfField
-              label={tr("CPF", "Tax ID (CPF)", "CPF")}
-              value={form().document}
-              onChange={set("document")}
-            />
-            <DateField
-              label={tr("Nascimento", "Birth date", "Nacimiento")}
-              value={form().birthDate}
-              onChange={set("birthDate")}
-            />
-            <PhoneField
-              label={tr("Telefone", "Phone", "Teléfono")}
-              value={form().phone}
-              onChange={set("phone")}
-            />
-            <label class="field">
-              <span>{tr("E-mail para lembrete", "Reminder email", "Correo para recordatorio")}</span>
-              <input type="email" value={form().email} onInput={(e) => set("email")(e.currentTarget.value)} />
-            </label>
-          </div>
-          <Disclosure
-            title={tr("Convênio, foto e observações", "Insurer, photo and notes", "Convenio, foto y notas")}
-            summary={insurerName()}
-            open={more()}
-            onToggle={() => setMore(!more())}
-          >
-            <Picker
-              label={tr("Convênio", "Insurer", "Convenio")}
-              value={form().insuranceId}
-              onChange={set("insuranceId")}
-              options={[
-                { value: "", label: tr("Particular", "Self-pay", "Particular") },
-                ...available(props.data.insurances, form().insuranceId).map((i) => ({
-                  value: i.id,
-                  label: i.name,
-                })),
-              ]}
-            />
-            <label class="field">
-              <span>{tr("Número da carteirinha", "Member card number", "Número de carné")}</span>
-              <input
-                value={form().insuranceCard}
-                onInput={(e) => set("insuranceCard")(e.currentTarget.value)}
-              />
-            </label>
-            <PhotoField
-              label={tr("Foto do paciente", "Patient photo", "Foto del paciente")}
-              value={form().photo}
-              onChange={set("photo")}
-              onError={(m) => props.notify(m, "warn")}
-            />
-            <label class="field wide">
-              <span>{tr("Observações", "Notes", "Observaciones")}</span>
-              <textarea rows={3} value={form().notes} onInput={(e) => set("notes")(e.currentTarget.value)} />
-            </label>
-          </Disclosure>
-          <div class="modal-actions">
-            <button type="button" class="btn ghost" onClick={() => setEditing(null)}>
-              {tr("Cancelar", "Cancel", "Cancelar")}
-            </button>
-            <button type="button" class="btn primary" disabled={saving()} onClick={save}>
-              {tr("Salvar", "Save", "Guardar")}
-            </button>
-          </div>
-        </Modal>
+        <PatientModal patient={editing()!.item} onClose={() => setEditing(null)} />
       </Show>
     </section>
   );

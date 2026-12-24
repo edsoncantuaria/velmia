@@ -1,35 +1,41 @@
 import { createSignal, For, onMount, Show } from "solid-js";
-import { api, fmtDay, post } from "./api";
+import { api, fmtDay, post, todayLocal } from "./api";
+import { AppointmentEditor } from "./appointment-editor";
+import { useClinic } from "./clinic-context";
 import { tr } from "./lang";
 import { available } from "./options";
-import type { Appointment, Data, Notify } from "./types";
+import { ProfessionalPicker } from "./picker-catalog";
+import { PatientPicker } from "./picker-patient";
+import type { Appointment } from "./types";
 import { Avatar, Info, Modal, Picker, useBusy } from "./ui";
 
 export function Records(props: {
-  data: Data;
-  reload: () => Promise<void>;
-  notify: Notify;
   /** Evolução pedida pela ficha ou pela consulta: o formulário já abre preenchido. */
   noteFor?: { patientId: string; appointmentId: string };
 }) {
+  const clinic = useClinic();
   const [patientId, setPatientId] = createSignal("");
   const [query, setQuery] = createSignal("");
   const [visits, setVisits] = createSignal<Appointment[]>([]);
   const [open, setOpen] = createSignal(false);
   const [form, setForm] = createSignal<Record<string, string>>({});
   const set = (key: string) => (value: string) => setForm({ ...form(), [key]: value });
+  const [booking, setBooking] = createSignal(false);
+  const [visitsLoading, setVisitsLoading] = createSignal(false);
   let latestVisits = 0;
   /** Consultas de qualquer dia do paciente, não só do dia aberto na agenda. */
   const loadVisits = async (id: string) => {
     const ticket = ++latestVisits;
     setVisits([]);
     if (!id) return;
+    setVisitsLoading(true);
     try {
       const history = await api<{ appointments: Appointment[] }>(`/api/patients/${id}/history`);
       if (ticket === latestVisits) setVisits(history.appointments);
     } catch (e) {
-      props.notify((e as Error).message, true);
+      clinic.notify((e as Error).message, true);
     }
+    if (ticket === latestVisits) setVisitsLoading(false);
   };
   /** Ligar a consulta traz o profissional e o procedimento dela. */
   const linkVisit = (appointmentId: string) => {
@@ -42,10 +48,10 @@ export function Records(props: {
     });
   };
   const start = async (forPatient = "", appointmentId = "") => {
-    const id = forPatient || patientId() || available(props.data.patients)[0]?.id || "";
+    const id = forPatient || patientId() || available(clinic.data().patients)[0]?.id || "";
     setForm({
       patientId: id,
-      professionalId: props.data.professionals.find((p) => p.active)?.id ?? "",
+      professionalId: clinic.data().professionals.find((p) => p.active)?.id ?? "",
       appointmentId: "",
       evolution: "",
       proceduresDone: "",
@@ -62,7 +68,7 @@ export function Records(props: {
   const attach = (file: File | undefined) => {
     if (!file) return;
     if (!["application/pdf", "image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      props.notify(
+      clinic.notify(
         tr(
           "Anexo aceito em PDF, PNG, JPEG ou WebP.",
           "Attachments accepted as PDF, PNG, JPEG or WebP.",
@@ -73,7 +79,7 @@ export function Records(props: {
       return;
     }
     if (file.size > 2_000_000) {
-      props.notify(
+      clinic.notify(
         tr(
           "O anexo precisa ter no máximo 2 MB.",
           "The attachment must be 2 MB or smaller.",
@@ -91,7 +97,7 @@ export function Records(props: {
         attachmentData: String(reader.result),
       });
     reader.onerror = () =>
-      props.notify(
+      clinic.notify(
         tr("Não foi possível ler o arquivo.", "Could not read the file.", "No se pudo leer el archivo."),
         true,
       );
@@ -103,16 +109,16 @@ export function Records(props: {
     try {
       await post("/api/records", form());
       setOpen(false);
-      props.notify(
+      clinic.notify(
         tr(
           "Evolução registrada no prontuário.",
           "Note added to the record.",
           "Evolución registrada en la historia clínica.",
         ),
       );
-      await props.reload();
+      await clinic.reload();
     } catch (e) {
-      props.notify((e as Error).message, true);
+      clinic.notify((e as Error).message, true);
     }
   });
   const download = async (recordId: string) => {
@@ -123,30 +129,30 @@ export function Records(props: {
       link.download = data.name;
       link.click();
     } catch (e) {
-      props.notify((e as Error).message, true);
+      clinic.notify((e as Error).message, true);
     }
   };
   const filtered = () => {
     const text = query().trim().toLowerCase();
-    return props.data.records.filter(
-      (r) =>
-        (!patientId() || r.patientId === patientId()) &&
-        `${r.patientName} ${r.professionalName} ${r.evolution} ${r.proceduresDone}`
-          .toLowerCase()
-          .includes(text),
-    );
+    return clinic
+      .data()
+      .records.filter(
+        (r) =>
+          (!patientId() || r.patientId === patientId()) &&
+          `${r.patientName} ${r.professionalName} ${r.evolution} ${r.proceduresDone}`
+            .toLowerCase()
+            .includes(text),
+      );
   };
   return (
     <section>
       <div class="toolbar">
-        <Picker
+        <PatientPicker
           label={tr("Paciente do prontuário", "Record patient", "Paciente de la historia")}
           value={patientId()}
           onChange={setPatientId}
-          options={[
-            { value: "", label: tr("Todos os pacientes", "All patients", "Todos los pacientes") },
-            ...props.data.patients.map((p) => ({ value: p.id, label: p.name })),
-          ]}
+          includeArchived
+          extra={[{ value: "", label: tr("Todos os pacientes", "All patients", "Todos los pacientes") }]}
         />
         <label class="field grow">
           <span>{tr("Buscar no texto", "Search notes", "Buscar en el texto")}</span>
@@ -220,26 +226,19 @@ export function Records(props: {
           onClose={() => setOpen(false)}
         >
           <div class="form-grid">
-            <Picker
+            <PatientPicker
               label={tr("Paciente", "Patient", "Paciente")}
               value={form().patientId}
               onChange={(v) => {
                 setForm({ ...form(), patientId: v, appointmentId: "" });
                 void loadVisits(v);
               }}
-              options={available(props.data.patients, form().patientId).map((p) => ({
-                value: p.id,
-                label: p.name,
-              }))}
             />
-            <Picker
+            <ProfessionalPicker
               label={tr("Profissional", "Professional", "Profesional")}
               value={form().professionalId}
               onChange={set("professionalId")}
-              options={props.data.professionals.map((p) => ({
-                value: p.id,
-                label: p.name,
-              }))}
+              includeArchived
             />
             <Picker
               label={tr("Consulta ligada", "Linked visit", "Consulta vinculada")}
@@ -252,6 +251,16 @@ export function Records(props: {
                   label: `${fmtDay(a.startsAt)} ${a.startsAt.slice(11)} · ${a.professionalName}`,
                 })),
               ]}
+              create={{
+                label: tr("Agendar consulta", "Book visit", "Agendar consulta"),
+                hint: tr(
+                  "Nenhuma consulta deste paciente.",
+                  "No visits for this patient.",
+                  "Ninguna consulta de este paciente.",
+                ),
+                missing: !visitsLoading() && visits().length === 0,
+                onCreate: () => setBooking(true),
+              }}
             />
             <label class="field wide">
               <span>{tr("Evolução", "Clinical note", "Evolución")}</span>
@@ -322,6 +331,17 @@ export function Records(props: {
               {tr("Salvar", "Save", "Guardar")}
             </button>
           </div>
+          <Show when={booking()}>
+            <AppointmentEditor
+              day={todayLocal()}
+              prefill={{ patientId: form().patientId, professionalId: form().professionalId }}
+              onClose={() => setBooking(false)}
+              onSaved={async (id) => {
+                await loadVisits(form().patientId);
+                linkVisit(id);
+              }}
+            />
+          </Show>
         </Modal>
       </Show>
     </section>

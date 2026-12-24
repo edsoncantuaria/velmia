@@ -5,6 +5,7 @@ import { LoadState } from "./load-state";
 import { showCpf, showPhone, telHref } from "./masks";
 import { ageOf } from "./options";
 import { statusLabel } from "./status";
+import { Tabs } from "./tabs";
 import type { Appointment, Bill, ClinicalRecord, Patient } from "./types";
 import { Avatar, Modal, StatusDot } from "./ui";
 
@@ -24,6 +25,7 @@ export function PatientFile(props: {
 }) {
   const [history, setHistory] = createSignal<History | null>(null);
   const [failure, setFailure] = createSignal("");
+  const [tab, setTab] = createSignal<"visits" | "notes" | "claims">("visits");
   const load = async () => {
     setFailure("");
     try {
@@ -71,61 +73,77 @@ export function PatientFile(props: {
       <Show when={history()} fallback={<LoadState error={failure()} onRetry={load} />}>
         {(h) => (
           <div class="file-body">
-            <h3>
-              {tr("Consultas", "Visits", "Consultas")} <small>{h().appointments.length}</small>
-            </h3>
-            <ul class="file-list">
-              <For each={h().appointments}>
-                {(a) => (
-                  <li>
-                    <span class="num">
-                      {fmtDay(a.startsAt)} {a.startsAt.slice(11)}
-                    </span>
-                    <span>{[a.procedureName, a.professionalName].filter(Boolean).join(" · ")}</span>
-                    <StatusDot status={a.status} label={statusLabel[a.status]} />
-                  </li>
-                )}
-              </For>
-            </ul>
-            <Show when={!h().appointments.length}>
-              <p class="muted">{tr("Nenhuma consulta.", "No visits.", "Ninguna consulta.")}</p>
-            </Show>
-            <h3>
-              {tr("Evoluções", "Clinical notes", "Evoluciones")} <small>{h().records.length}</small>
-            </h3>
-            <For each={h().records}>
-              {(r) => (
-                <article class="record">
-                  <small class="muted">
-                    {[fmtDay(r.createdAt), r.professionalName, r.attachmentName].filter(Boolean).join(" · ")}
-                  </small>
-                  <p>{r.evolution}</p>
-                </article>
-              )}
-            </For>
-            <Show when={!h().records.length}>
-              <p class="muted">{tr("Nenhuma evolução.", "No notes.", "Ninguna evolución.")}</p>
-            </Show>
-            <h3>
-              {tr("Guias", "Claims", "Guías")}{" "}
-              <small>
-                {tr("saldo", "balance", "saldo")} {brl(balance())}
-              </small>
-            </h3>
-            <ul class="file-list">
-              <For each={h().bills}>
-                {(b) => (
-                  <li>
-                    <span class="num">{b.guideNumber}</span>
-                    <span class="num">{brl(b.amountCents)}</span>
-                    <StatusDot status={b.status} label={statusLabel[b.status]} />
-                  </li>
-                )}
-              </For>
-            </ul>
-            <Show when={!h().bills.length}>
-              <p class="muted">{tr("Nenhuma guia.", "No claims.", "Ninguna guía.")}</p>
-            </Show>
+            <Tabs
+              label={tr("Histórico do paciente", "Patient history", "Historial del paciente")}
+              items={[
+                {
+                  key: "visits",
+                  label: `${tr("Consultas", "Visits", "Consultas")} · ${h().appointments.length}`,
+                },
+                {
+                  key: "notes",
+                  label: `${tr("Evoluções", "Clinical notes", "Evoluciones")} · ${h().records.length}`,
+                },
+                { key: "claims", label: `${tr("Guias", "Claims", "Guías")} · ${h().bills.length}` },
+              ]}
+              active={tab()}
+              onChange={setTab}
+            >
+              <Show when={tab() === "visits"}>
+                <ul class="file-list">
+                  <For each={h().appointments}>
+                    {(a) => (
+                      <li>
+                        <span class="num">
+                          {fmtDay(a.startsAt)} {a.startsAt.slice(11)}
+                        </span>
+                        <span>{[a.procedureName, a.professionalName].filter(Boolean).join(" · ")}</span>
+                        <StatusDot status={a.status} label={statusLabel[a.status]} />
+                      </li>
+                    )}
+                  </For>
+                </ul>
+                <Show when={!h().appointments.length}>
+                  <p class="muted">{tr("Nenhuma consulta.", "No visits.", "Ninguna consulta.")}</p>
+                </Show>
+              </Show>
+              <Show when={tab() === "notes"}>
+                <For each={h().records}>
+                  {(r) => (
+                    <article class="record">
+                      <small class="muted">
+                        {[fmtDay(r.createdAt), r.professionalName, r.attachmentName]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                      <p>{r.evolution}</p>
+                    </article>
+                  )}
+                </For>
+                <Show when={!h().records.length}>
+                  <p class="muted">{tr("Nenhuma evolução.", "No notes.", "Ninguna evolución.")}</p>
+                </Show>
+              </Show>
+              <Show when={tab() === "claims"}>
+                <p class="muted">
+                  {tr("Saldo", "Balance", "Saldo")} {brl(balance())}
+                </p>
+                <ul class="file-list">
+                  <For each={h().bills}>
+                    {(b) => (
+                      <li>
+                        <span class="num">{b.guideNumber}</span>
+                        <span class="num">{brl(b.amountCents)}</span>
+                        <StatusDot status={b.status} label={statusLabel[b.status]} />
+                      </li>
+                    )}
+                  </For>
+                </ul>
+                <Show when={!h().bills.length}>
+                  <p class="muted">{tr("Nenhuma guia.", "No claims.", "Ninguna guía.")}</p>
+                </Show>
+              </Show>
+            </Tabs>
           </div>
         )}
       </Show>

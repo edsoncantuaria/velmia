@@ -3,7 +3,11 @@ import { brl, del, fmtDay, post } from "./api";
 import { tr } from "./lang";
 import type { Data, Notify } from "./types";
 import { ConfirmModal, DateField, Modal, Picker, useBusy } from "./ui";
-import { available, expectedPrice } from "./options";
+import { ProcedureModal } from "./form-catalog";
+import { PriceModal } from "./form-price";
+import { expectedPrice } from "./options";
+import { InsurancePicker, ProcedurePicker, ProfessionalPicker, RoomPicker } from "./picker-catalog";
+import { PatientPicker } from "./picker-patient";
 import { Disclosure } from "./disclosure";
 import { useDismiss } from "./layers";
 import { statusLabel, APPOINTMENT_STATES } from "./status";
@@ -54,6 +58,7 @@ export function AppointmentForm(props: {
     () => [menu],
   );
   const [confirmDelete, setConfirmDelete] = createSignal(false);
+  const [pricing, setPricing] = createSignal(false);
   const claim = () =>
     props.appointmentId
       ? props.data.bills.find((b) => b.appointmentId === props.appointmentId && b.status !== "cancelada")
@@ -98,49 +103,35 @@ export function AppointmentForm(props: {
       onClose={props.onClose}
     >
       <div class="form-grid">
-        <Picker
+        <PatientPicker
           label={tr("Paciente", "Patient", "Paciente")}
           value={f().patientId}
           onChange={props.set("patientId")}
           error={missing("patientId")}
-          options={available(props.data.patients, f().patientId).map((p) => ({ value: p.id, label: p.name }))}
         />
-        <Picker
+        <ProfessionalPicker
           label={tr("Profissional", "Professional", "Profesional")}
           value={f().professionalId}
           onChange={props.set("professionalId")}
           error={missing("professionalId")}
-          options={props.data.professionals
-            .filter((p) => p.active || p.id === f().professionalId)
-            .map((p) => ({ value: p.id, label: `${p.name} · ${p.specialty}` }))}
         />
-        <Picker
+        <RoomPicker
           label={tr("Sala", "Room", "Sala")}
           value={f().roomId}
           onChange={props.set("roomId")}
           error={missing("roomId")}
-          options={available(props.data.rooms, f().roomId).map((r) => ({ value: r.id, label: r.name }))}
         />
-        <Picker
+        <ProcedurePicker
           label={tr("Procedimento", "Procedure", "Procedimiento")}
           value={f().procedureId}
           onChange={props.set("procedureId")}
-          options={[
-            { value: "", label: tr("Sem procedimento", "No procedure", "Sin procedimiento") },
-            ...available(props.data.procedures, f().procedureId).map((p) => ({
-              value: p.id,
-              label: `${p.code} ${p.name}`,
-            })),
-          ]}
+          extra={[{ value: "", label: tr("Sem procedimento", "No procedure", "Sin procedimiento") }]}
         />
-        <Picker
+        <InsurancePicker
           label={tr("Convênio", "Insurer", "Convenio")}
           value={f().insuranceId}
           onChange={props.set("insuranceId")}
-          options={[
-            { value: "", label: tr("Particular", "Self-pay", "Particular") },
-            ...available(props.data.insurances, f().insuranceId).map((i) => ({ value: i.id, label: i.name })),
-          ]}
+          extra={[{ value: "", label: tr("Particular", "Self-pay", "Particular") }]}
         />
         <DateField label={tr("Dia", "Day", "Día")} value={f().day} onChange={props.set("day")} />
         <Picker
@@ -173,7 +164,14 @@ export function AppointmentForm(props: {
                   "Procedimento sem preço cadastrado: a guia não poderá ser gerada.",
                   "This procedure has no price: a claim cannot be created.",
                   "Procedimiento sin precio: no se podrá generar la guía.",
-                )}
+                )}{" "}
+            <Show when={!price().fromTable && (f().insuranceId || price().cents <= 0)}>
+              <button type="button" class="link" onClick={() => setPricing(true)}>
+                {f().insuranceId
+                  ? tr("Definir preço do convênio", "Set insurer price", "Definir precio del convenio")
+                  : tr("Definir valor particular", "Set self-pay price", "Definir valor particular")}
+              </button>
+            </Show>
           </li>
         </Show>
         <Show when={props.reminderSentAt}>
@@ -283,6 +281,23 @@ export function AppointmentForm(props: {
           {tr("Salvar", "Save", "Guardar")}
         </button>
       </div>
+      <Show when={pricing()}>
+        <Show
+          when={f().insuranceId}
+          fallback={
+            <ProcedureModal
+              procedure={props.data.procedures.find((p) => p.id === f().procedureId)}
+              onClose={() => setPricing(false)}
+            />
+          }
+        >
+          <PriceModal
+            insuranceId={f().insuranceId}
+            procedureId={f().procedureId}
+            onClose={() => setPricing(false)}
+          />
+        </Show>
+      </Show>
       <Show when={confirmDelete()}>
         <ConfirmModal
           heading={tr("Excluir consulta", "Delete visit", "Eliminar consulta")}

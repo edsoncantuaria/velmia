@@ -2,6 +2,7 @@ import { batch, createSignal, For, onMount, Show } from "solid-js";
 import { api, ApiError, post } from "./api";
 import { t, type Lang } from "./i18n";
 import { lang, setLang, tr } from "./lang";
+import { ClinicContext } from "./clinic-context";
 import { createClinicData } from "./clinic-data";
 import { useDismiss } from "./layers";
 import { LoadState } from "./load-state";
@@ -108,136 +109,128 @@ export default function App() {
           when={me()}
           fallback={<Landing lang={lang()} changeLang={changeLang} notify={notify} onAuth={loadMe} />}
         >
-          <div class="shell">
-            <Rail
-              lang={lang()}
-              view={view()}
-              go={go}
-              name={me()!.name}
-              clinic={me()!.clinicName}
-              changeLang={changeLang}
-              logout={logout}
-              account={() => setAccount(true)}
-            />
-            <main class="content">
-              <header class="content-head">
-                <div>
-                  <h1>{t(lang(), NAV.find((n) => n.view === view())!.key)}</h1>
-                  <p>{me()!.clinicName}</p>
-                </div>
-                <Show when={showGlobalSearch()}>
-                  <div class="head-search" ref={search}>
-                    <input
-                      type="search"
-                      placeholder={t(lang(), "searchPatient")}
-                      aria-label={t(lang(), "globalSearch")}
-                      value={globalQuery()}
-                      onInput={(e) => setGlobalQuery(e.currentTarget.value)}
-                    />
-                    <Show when={globalQuery().trim().length >= 2 && !searchResults().length}>
-                      <div class="head-search-results">
-                        <p class="empty">
-                          {tr(
-                            "Nenhum paciente encontrado.",
-                            "No patients found.",
-                            "Ningún paciente encontrado.",
-                          )}
-                        </p>
-                      </div>
-                    </Show>
-                    <Show when={searchResults().length}>
-                      <div class="head-search-results">
-                        <For each={searchResults()}>
-                          {(patient) => (
-                            <button type="button" onClick={() => jump("patients", patient.id)}>
-                              <Avatar photo={patient.photo} name={patient.name} />
-                              <span>{patient.name}</span>
-                            </button>
-                          )}
-                        </For>
-                      </div>
-                    </Show>
+          <ClinicContext.Provider value={{ data, reload, notify }}>
+            <div class="shell">
+              <Rail
+                lang={lang()}
+                view={view()}
+                go={go}
+                name={me()!.name}
+                clinic={me()!.clinicName}
+                changeLang={changeLang}
+                logout={logout}
+                account={() => setAccount(true)}
+              />
+              <main class="content">
+                <header class="content-head">
+                  <div>
+                    <h1>{t(lang(), NAV.find((n) => n.view === view())!.key)}</h1>
+                    <p>{me()!.clinicName}</p>
                   </div>
+                  <Show when={showGlobalSearch()}>
+                    <div class="head-search" ref={search}>
+                      <input
+                        type="search"
+                        placeholder={t(lang(), "searchPatient")}
+                        aria-label={t(lang(), "globalSearch")}
+                        value={globalQuery()}
+                        onInput={(e) => setGlobalQuery(e.currentTarget.value)}
+                      />
+                      <Show when={globalQuery().trim().length >= 2 && !searchResults().length}>
+                        <div class="head-search-results">
+                          <p class="empty">
+                            {tr(
+                              "Nenhum paciente encontrado.",
+                              "No patients found.",
+                              "Ningún paciente encontrado.",
+                            )}
+                          </p>
+                        </div>
+                      </Show>
+                      <Show when={searchResults().length}>
+                        <div class="head-search-results">
+                          <For each={searchResults()}>
+                            {(patient) => (
+                              <button type="button" onClick={() => jump("patients", patient.id)}>
+                                <Avatar photo={patient.photo} name={patient.name} />
+                                <span>{patient.name}</span>
+                              </button>
+                            )}
+                          </For>
+                        </div>
+                      </Show>
+                    </div>
+                  </Show>
+                </header>
+                <Show when={clinic.ready() && clinic.error()}>
+                  <LoadState
+                    error={`${tr("Dados podem estar desatualizados.", "Data may be out of date.", "Los datos pueden estar desactualizados.")} ${clinic.error()}`}
+                    onRetry={reload}
+                  />
                 </Show>
-              </header>
-              <Show when={clinic.ready() && clinic.error()}>
-                <LoadState
-                  error={`${tr("Dados podem estar desatualizados.", "Data may be out of date.", "Los datos pueden estar desactualizados.")} ${clinic.error()}`}
-                  onRetry={reload}
+                <Show when={clinic.ready()} fallback={<LoadState error={clinic.error()} onRetry={reload} />}>
+                  <Show when={view() === "agenda"}>
+                    <Agenda
+                      data={data()}
+                      day={clinic.day()}
+                      setDay={clinic.changeDay}
+                      dayLoading={clinic.dayLoading()}
+                      dayError={clinic.dayError()}
+                      bookFor={intent().patientId}
+                      onAddNote={(patientId, appointmentId) => jump("records", patientId, appointmentId)}
+                      onPatientFile={setFileOf}
+                    />
+                  </Show>
+                  <Show when={view() === "patients"}>
+                    <Patients
+                      initialFile={intent().patientId}
+                      onBook={(patientId) => jump("agenda", patientId)}
+                      onAddNote={(patientId) => jump("records", patientId)}
+                    />
+                  </Show>
+                  <Show when={view() === "team"}>
+                    <Team />
+                  </Show>
+                  <Show when={view() === "records"}>
+                    <Records noteFor={intent().patientId ? intent() : undefined} />
+                  </Show>
+                  <Show when={view() === "insurances"}>
+                    <Insurances />
+                  </Show>
+                  <Show when={view() === "billing"}>
+                    <Billing />
+                  </Show>
+                  <Show when={view() === "report"}>
+                    <Report notify={notify} />
+                  </Show>
+                  <Show when={view() === "plan"}>
+                    <PlanView notify={notify} reloadMe={loadMe} />
+                  </Show>
+                </Show>
+              </main>
+              <BottomNav
+                lang={lang()}
+                view={view()}
+                go={go}
+                changeLang={changeLang}
+                logout={logout}
+                account={() => setAccount(true)}
+              />
+              <Show when={data().patients.find((p) => p.id === fileOf())}>
+                {(patient) => <PatientFile patient={patient()} onClose={() => setFileOf("")} />}
+              </Show>
+              <Show when={account()}>
+                <AccountModal
+                  name={me()!.name}
+                  clinicName={me()!.clinicName}
+                  email={me()!.email}
+                  notify={notify}
+                  onSaved={loadMe}
+                  onClose={() => setAccount(false)}
                 />
               </Show>
-              <Show when={clinic.ready()} fallback={<LoadState error={clinic.error()} onRetry={reload} />}>
-                <Show when={view() === "agenda"}>
-                  <Agenda
-                    data={data()}
-                    day={clinic.day()}
-                    setDay={clinic.changeDay}
-                    dayLoading={clinic.dayLoading()}
-                    dayError={clinic.dayError()}
-                    reload={reload}
-                    notify={notify}
-                    bookFor={intent().patientId}
-                    onAddNote={(patientId, appointmentId) => jump("records", patientId, appointmentId)}
-                    onPatientFile={setFileOf}
-                  />
-                </Show>
-                <Show when={view() === "patients"}>
-                  <Patients
-                    data={data()}
-                    reload={reload}
-                    notify={notify}
-                    initialFile={intent().patientId}
-                    onBook={(patientId) => jump("agenda", patientId)}
-                    onAddNote={(patientId) => jump("records", patientId)}
-                  />
-                </Show>
-                <Show when={view() === "team"}>
-                  <Team data={data()} reload={reload} notify={notify} />
-                </Show>
-                <Show when={view() === "records"}>
-                  <Records
-                    data={data()}
-                    reload={reload}
-                    notify={notify}
-                    noteFor={intent().patientId ? intent() : undefined}
-                  />
-                </Show>
-                <Show when={view() === "insurances"}>
-                  <Insurances data={data()} reload={reload} notify={notify} />
-                </Show>
-                <Show when={view() === "billing"}>
-                  <Billing data={data()} reload={reload} notify={notify} />
-                </Show>
-                <Show when={view() === "report"}>
-                  <Report notify={notify} />
-                </Show>
-                <Show when={view() === "plan"}>
-                  <PlanView notify={notify} reloadMe={loadMe} />
-                </Show>
-              </Show>
-            </main>
-            <BottomNav
-              lang={lang()}
-              view={view()}
-              go={go}
-              changeLang={changeLang}
-              logout={logout}
-              account={() => setAccount(true)}
-            />
-            <Show when={data().patients.find((p) => p.id === fileOf())}>
-              {(patient) => <PatientFile patient={patient()} onClose={() => setFileOf("")} />}
-            </Show>
-            <Show when={account()}>
-              <AccountModal
-                name={me()!.name}
-                clinicName={me()!.clinicName}
-                email={me()!.email}
-                notify={notify}
-                onSaved={loadMe}
-                onClose={() => setAccount(false)}
-              />
-            </Show>
-          </div>
+            </div>
+          </ClinicContext.Provider>
         </Show>
       </Show>
     </div>

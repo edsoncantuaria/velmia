@@ -73,18 +73,20 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
 
   await page.getByRole("button", { name: /Convênios/ }).click();
   await expect(page.getByText("Saúde Exemplo").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Procedimentos" }).click();
   await expect(page.getByText("Consulta médica")).toBeVisible();
 
   await page.getByRole("button", { name: /Faturamento/ }).click();
   await expect(page.getByText("GUIA-00001", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Código do procedimento divergente/)).toBeVisible();
   const aReceberBadge = page.getByRole("button", { name: /A receber/ });
   await expect(aReceberBadge).toHaveAttribute("aria-pressed", "false");
   await aReceberBadge.click();
   await expect(aReceberBadge).toHaveAttribute("aria-pressed", "true");
   await aReceberBadge.click();
   await page.getByRole("button", { name: /Glosado/ }).click();
-  await expect(page.getByRole("heading", { name: "Glosas" })).toBeInViewport();
+  await expect(page.getByRole("tab", { name: "Glosas" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText(/Código do procedimento divergente/)).toBeVisible();
+  await page.getByRole("tab", { name: "Guias" }).click();
   await page
     .getByRole("button", { name: /Ações da guia/ })
     .first()
@@ -104,8 +106,11 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
 
   await page.getByRole("button", { name: /Plano/ }).click();
   await expect(page.getByText("Plano atual")).toBeVisible();
-  await page.getByRole("button", { name: "Gerar cobrança" }).click();
+  await page.getByRole("tab", { name: "Cobranças" }).click();
+  await page.getByRole("button", { name: "Nova cobrança" }).click();
+  await page.getByRole("button", { name: "Gerar cobrança", exact: true }).click();
   await expect(page.getByRole("status").getByText(/não configurado/)).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page
@@ -143,7 +148,7 @@ test("conta nova no celular: primeiro uso, fluxo entre telas, idioma interno e e
   await page.getByRole("button", { name: "Criar conta", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Agenda", exact: true })).toBeVisible();
   // Primeiro uso: sem profissional, a agenda explica o que fazer.
-  await expect(page.getByText(/Cadastre um profissional em Equipe e salas/)).toBeVisible();
+  await expect(page.getByText(/Cadastre um profissional para montar a agenda/)).toBeVisible();
 
   const go = async (name: RegExp) => {
     await page.getByRole("button", { name: "Mais", exact: true }).click();
@@ -157,9 +162,11 @@ test("conta nova no celular: primeiro uso, fluxo entre telas, idioma interno e e
   await page.getByLabel("Especialidade").fill("Clínica geral");
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("Dr. Novo Fluxo").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Salas" }).click();
+  await page.getByRole("button", { name: "Nova sala" }).click();
   await page.getByLabel("Nome da sala").fill("Sala Nova");
   await page.getByLabel("Uso", { exact: true }).fill("Consultório");
-  await page.getByRole("button", { name: "Adicionar sala" }).click();
+  await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByRole("cell", { name: "Sala Nova" })).toBeVisible();
 
   await bottom(/Pacientes/).click();
@@ -206,6 +213,7 @@ test("conta nova no celular: primeiro uso, fluxo entre telas, idioma interno e e
 
   // Relatório: exportação acessível; idioma interno trocado para inglês.
   await go(/Relatório/);
+  await page.getByRole("tab", { name: "Exportar dados" }).click();
   await expect(page.getByRole("link", { name: "Tudo (JSON)" })).toHaveAttribute("href", "/api/export");
   await page.getByRole("button", { name: "Mais", exact: true }).click();
   await page.getByRole("button", { name: /Idioma|Language/ }).click();
@@ -319,6 +327,7 @@ test("cadastros completos: convênio do paciente, ficha, arquivo, estorno e cont
     .getByRole("button", { name: /Fernanda/ })
     .click();
   const file = page.getByRole("dialog", { name: "Ficha do paciente" });
+  await file.getByRole("tab", { name: /Evoluções/ }).click();
   await expect(file.getByText(/cefaleia/)).toBeVisible();
   await file.getByRole("button", { name: "Agendar consulta" }).click();
   await expect(dialog.getByRole("button", { name: /^Paciente/ })).toContainText("Fernanda Rocha");
@@ -327,8 +336,10 @@ test("cadastros completos: convênio do paciente, ficha, arquivo, estorno e cont
 
   // Sala sem uso: cria, arquiva e exclui com o modal do sistema.
   await rail.getByRole("button", { name: "Equipe e salas" }).click();
+  await page.getByRole("tab", { name: "Salas" }).click();
+  await page.getByRole("button", { name: "Nova sala" }).click();
   await page.getByLabel("Nome da sala").fill("Sala Temporária");
-  await page.getByRole("button", { name: "Adicionar sala" }).click();
+  await page.getByRole("button", { name: "Salvar" }).click();
   const row = page.getByRole("row", { name: /Sala Temporária/ });
   await row.getByRole("button", { name: "Arquivar" }).click();
   await expect(row.getByText("Arquivado")).toBeVisible();

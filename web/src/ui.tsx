@@ -8,6 +8,8 @@ import {
   Show,
   type JSX,
 } from "solid-js";
+import { Portal } from "solid-js/web";
+import Plus from "lucide-solid/icons/plus";
 import ChevronDown from "lucide-solid/icons/chevron-down";
 import HeartPulse from "lucide-solid/icons/heart-pulse";
 import ChevronLeft from "lucide-solid/icons/chevron-left";
@@ -19,6 +21,7 @@ import { fmtDay } from "./api";
 import { locale, tr } from "./lang";
 import { useDismiss } from "./layers";
 import { maskDate, parseDate } from "./masks";
+import { placePopup } from "./popup";
 
 /** Trava de envio: ignora cliques enquanto a ação anterior não terminou e expõe `busy` para desabilitar o botão. */
 export function useBusy() {
@@ -106,16 +109,27 @@ export function Picker(props: {
   onChange: (value: string) => void;
   placeholder?: string;
   error?: string;
+  /** Cadastro que alimenta a lista: CTA no menu e, sem item nenhum, abaixo do campo. */
+  create?: { label: string; hint: string; missing: boolean; onCreate: () => void };
 }) {
   const [open, setOpen] = createSignal(false);
   const [filter, setFilter] = createSignal("");
   const errorId = createUniqueId();
-  let root: HTMLLabelElement | undefined;
+  const captionId = createUniqueId();
+  const valueId = createUniqueId();
+  let root: HTMLDivElement | undefined;
+  let trigger: HTMLButtonElement | undefined;
   useDismiss(
     open,
     () => setOpen(false),
     () => [root],
   );
+  const startCreate = () => {
+    setOpen(false);
+    // O foco volta ao campo quando o modal fechar.
+    trigger?.focus();
+    props.create?.onCreate();
+  };
   const searchable = () => props.options.length > 8;
   const shown = () => {
     const text = filter().trim().toLowerCase();
@@ -126,14 +140,18 @@ export function Picker(props: {
     props.placeholder ??
     tr("Escolha", "Choose", "Elija");
   return (
-    <label class="field" ref={root}>
-      <span>{props.label}</span>
+    <div class="field" ref={root}>
+      <span id={captionId} onClick={() => trigger?.focus()}>
+        {props.label}
+      </span>
       <span class="picker">
         <button
+          ref={trigger}
           type="button"
           class="picker-btn"
           aria-haspopup="listbox"
           aria-expanded={open()}
+          aria-labelledby={`${captionId} ${valueId}`}
           aria-invalid={props.error ? "true" : undefined}
           aria-describedby={props.error ? errorId : undefined}
           onClick={() => {
@@ -141,11 +159,14 @@ export function Picker(props: {
             setOpen(!open());
           }}
         >
-          <span>{current()}</span>
+          <span id={valueId}>{current()}</span>
           <StateChevron open={open()} />
         </button>
         <Show when={open()}>
-          <span class="picker-menu" role="listbox" onClick={(e) => e.preventDefault()}>
+          <span
+            class="picker-menu"
+            ref={(menu) => queueMicrotask(() => trigger && placePopup(trigger, menu, 280))}
+          >
             <Show when={searchable()}>
               <input
                 type="search"
@@ -163,27 +184,45 @@ export function Picker(props: {
                 </span>
               </Show>
             </Show>
-            <For each={shown()}>
-              {(option) => (
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={option.value === props.value}
-                  class={option.value === props.value ? "picker-item active" : "picker-item"}
-                  onClick={() => {
-                    props.onChange(option.value);
-                    setOpen(false);
-                  }}
-                >
-                  {option.label}
-                </button>
-              )}
-            </For>
+            <Show when={props.create?.missing}>
+              <span class="picker-none">{props.create!.hint}</span>
+            </Show>
+            <span class="picker-list" role="listbox" aria-labelledby={captionId}>
+              <For each={shown()}>
+                {(option) => (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={option.value === props.value}
+                    class={option.value === props.value ? "picker-item active" : "picker-item"}
+                    onClick={() => {
+                      props.onChange(option.value);
+                      setOpen(false);
+                      trigger?.focus();
+                    }}
+                  >
+                    {option.label}
+                  </button>
+                )}
+              </For>
+            </span>
+            <Show when={props.create}>
+              <button type="button" class="picker-item picker-new" onClick={startCreate}>
+                <Plus size={14} aria-hidden="true" />
+                {props.create!.label}
+              </button>
+            </Show>
           </span>
         </Show>
       </span>
+      <Show when={props.create?.missing}>
+        <button type="button" class="picker-cta" onClick={startCreate}>
+          <Plus size={14} aria-hidden="true" />
+          {props.create!.label}
+        </button>
+      </Show>
       <FieldError id={errorId} message={props.error} />
-    </label>
+    </div>
   );
 }
 
@@ -202,6 +241,7 @@ export function DateField(props: {
   const [cursor, setCursor] = createSignal(base());
   const [typed, setTyped] = createSignal("");
   let root: HTMLLabelElement | undefined;
+  let dayButton: HTMLButtonElement | undefined;
   useDismiss(
     open,
     () => setOpen(false),
@@ -239,6 +279,7 @@ export function DateField(props: {
       <span>{props.label}</span>
       <span class="picker">
         <button
+          ref={dayButton}
           type="button"
           class="picker-btn"
           aria-haspopup="dialog"
@@ -255,7 +296,13 @@ export function DateField(props: {
           <StateChevron open={open()} />
         </button>
         <Show when={open()}>
-          <span class="calendar" role="dialog" aria-label={props.label} onClick={(e) => e.preventDefault()}>
+          <span
+            class="calendar"
+            role="dialog"
+            aria-label={props.label}
+            ref={(panel) => queueMicrotask(() => dayButton && placePopup(dayButton, panel, 400))}
+            onClick={(e) => e.preventDefault()}
+          >
             <input
               class="date-typed"
               inputMode="numeric"
@@ -439,6 +486,8 @@ export function Modal(props: {
   });
   const trapTab = (e: KeyboardEvent) => {
     if (e.key !== "Tab" || !dialog) return;
+    // Modal sobre modal: só a camada de cima cuida do Tab.
+    e.stopPropagation();
     const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
     const edge = e.shiftKey ? items[0] : items[items.length - 1];
     if (document.activeElement !== edge && document.activeElement !== dialog) return;
@@ -446,39 +495,41 @@ export function Modal(props: {
     (e.shiftKey ? items[items.length - 1] : items[0])?.focus();
   };
   return (
-    <div
-      class="overlay"
-      role="presentation"
-      onPointerDown={(e) => (pressedOutside = e.target === e.currentTarget)}
-      onClick={() => {
-        // Arrastar uma seleção de texto para fora não descarta o formulário.
-        if (pressedOutside) props.onClose();
-      }}
-    >
+    <Portal>
       <div
-        ref={dialog}
-        class="modal"
-        tabindex="-1"
-        role={props.role ?? "dialog"}
-        aria-modal="true"
-        aria-label={props.heading}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={trapTab}
+        class="overlay"
+        role="presentation"
+        onPointerDown={(e) => (pressedOutside = e.target === e.currentTarget)}
+        onClick={() => {
+          // Arrastar uma seleção de texto para fora não descarta o formulário.
+          if (pressedOutside) props.onClose();
+        }}
       >
-        <div class="modal-head">
-          <h2>{props.heading}</h2>
-          <button
-            type="button"
-            class="icon-btn"
-            aria-label={tr("Fechar", "Close", "Cerrar")}
-            onClick={props.onClose}
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
+        <div
+          ref={dialog}
+          class="modal"
+          tabindex="-1"
+          role={props.role ?? "dialog"}
+          aria-modal="true"
+          aria-label={props.heading}
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={trapTab}
+        >
+          <div class="modal-head">
+            <h2>{props.heading}</h2>
+            <button
+              type="button"
+              class="icon-btn"
+              aria-label={tr("Fechar", "Close", "Cerrar")}
+              onClick={props.onClose}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          {props.children}
         </div>
-        {props.children}
       </div>
-    </div>
+    </Portal>
   );
 }
 

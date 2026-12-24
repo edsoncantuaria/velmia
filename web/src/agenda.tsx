@@ -2,14 +2,16 @@ import { createEffect, createSignal, For, onMount, Show } from "solid-js";
 import CalendarPlus from "lucide-solid/icons/calendar-plus";
 import ChevronLeft from "lucide-solid/icons/chevron-left";
 import ChevronRight from "lucide-solid/icons/chevron-right";
-import { post, put, todayLocal } from "./api";
+import { todayLocal } from "./api";
 import { locale, tr } from "./lang";
-import type { Appointment, Data, Notify } from "./types";
-import { DateField, Info, useBusy } from "./ui";
-import { available, insuranceOfPatient } from "./options";
+import type { Appointment, Data } from "./types";
+import { DateField, Info } from "./ui";
 import { DayGrid, DayList, type GridColumn, type SlotClick } from "./agenda-grid";
-import { AppointmentForm, defaultEnd } from "./agenda-form";
-import { dayRange, shiftEnd, toMinutes } from "./agenda-layout";
+import { dayRange, toMinutes } from "./agenda-layout";
+import { AppointmentEditor } from "./appointment-editor";
+import { Empty } from "./empty";
+import { RoomModal } from "./form-catalog";
+import { ProfessionalModal } from "./form-professional";
 import { LoadState, loadingText } from "./load-state";
 import { APPOINTMENT_STATES, StatusIcon, statusLabel } from "./status";
 
@@ -38,8 +40,6 @@ export function Agenda(props: {
   setDay: (d: string) => void;
   dayLoading: boolean;
   dayError: string;
-  reload: () => Promise<void>;
-  notify: Notify;
   onOpenAppointment?: () => void;
   openSignal?: number;
   /** Paciente vindo da ficha: a agenda já abre a consulta nova para ele. */
@@ -47,109 +47,30 @@ export function Agenda(props: {
   onAddNote: (patientId: string, appointmentId: string) => void;
   onPatientFile: (patientId: string) => void;
 }) {
-  const [editing, setEditing] = createSignal<Partial<Appointment> | null>(null);
-  const [form, setForm] = createSignal<Record<string, string>>({});
+  const [editing, setEditing] = createSignal<{
+    appointment?: Appointment;
+    prefill: Record<string, string>;
+  } | null>(null);
+  const [adding, setAdding] = createSignal<"professional" | "room" | null>(null);
   const [query, setQuery] = createSignal("");
   const [profFilter, setProfFilter] = createSignal("all");
   const [groupBy, setGroupBy] = createSignal<"professional" | "room">("professional");
-  const [menuOpen, setMenuOpen] = createSignal(false);
-  const [tried, setTried] = createSignal(false);
 
-  const open = (apt?: Appointment, prefill: Record<string, string> = {}) => {
-    const start = prefill.start ?? (apt ? apt.startsAt.slice(11) : "08:00");
-    const patientId = apt?.patientId ?? prefill.patientId ?? available(props.data.patients)[0]?.id ?? "";
-    setForm({
-      patientId,
-      professionalId:
-        prefill.professionalId ??
-        apt?.professionalId ??
-        props.data.professionals.find((p) => p.active)?.id ??
-        "",
-      roomId: prefill.roomId ?? apt?.roomId ?? available(props.data.rooms)[0]?.id ?? "",
-      procedureId: apt?.procedureId ?? available(props.data.procedures)[0]?.id ?? "",
-      insuranceId: apt ? apt.insuranceId : insuranceOfPatient(props.data, patientId),
-      day: apt ? apt.startsAt.slice(0, 10) : props.day,
-      start,
-      end: apt ? apt.endsAt.slice(11) : defaultEnd(start),
-      status: apt?.status ?? "agendado",
-      fitIn: apt?.fitIn ? "sim" : "nao",
-      notes: apt?.notes ?? "",
-    });
-    setTried(false);
-    setMenuOpen(false);
-    setEditing(apt ?? {});
-    if (apt) props.onOpenAppointment?.();
+  const open = (appointment?: Appointment, prefill: Record<string, string> = {}) => {
+    setEditing({ appointment, prefill });
+    if (appointment) props.onOpenAppointment?.();
   };
   const openSlot = (slot: SlotClick) =>
     open(undefined, {
       start: slot.start,
       [groupBy() === "professional" ? "professionalId" : "roomId"]: slot.column.id,
     });
-  const [saving, guard] = useBusy();
-  const save = guard(async () => {
-    const f = form();
-    const payload = {
-      patientId: f.patientId,
-      professionalId: f.professionalId,
-      roomId: f.roomId,
-      procedureId: f.procedureId,
-      insuranceId: f.insuranceId,
-      startsAt: `${f.day}T${f.start}`,
-      endsAt: `${f.day}T${f.end}`,
-      status: f.status,
-      fitIn: f.fitIn === "sim",
-      notes: f.notes,
-    };
-    try {
-      const current = editing();
-      if (current?.id) await put(`/api/appointments/${current.id}`, payload);
-      else await post("/api/appointments", payload);
-      setEditing(null);
-      props.notify(
-        tr("Consulta salva na agenda.", "Visit saved to the schedule.", "Consulta guardada en la agenda."),
-        false,
-        {
-          label: tr("Agendar outra consulta", "Book another visit", "Agendar otra consulta"),
-          run: () => open(),
-        },
-      );
-      await props.reload();
-    } catch (e) {
-      setTried(true);
-      props.notify((e as Error).message, true);
-    }
-  });
-  const [, guardRemind] = useBusy();
-  const remind = guardRemind(async () => {
-    try {
-      await post(`/api/appointments/${editing()!.id}/remind`, {});
-      props.notify(
-        tr(
-          "Lembrete enviado ao paciente.",
-          "Reminder sent to the patient.",
-          "Recordatorio enviado al paciente.",
-        ),
-      );
-      await props.reload();
-    } catch (e) {
-      props.notify((e as Error).message, true);
-    }
-  });
   let seenOpenSignal = props.openSignal ?? 0;
   createEffect(() => {
     const signal = props.openSignal ?? 0;
     if (signal > seenOpenSignal) open();
     seenOpenSignal = signal;
   });
-  const set = (key: string) => (value: string) => {
-    const current = form();
-    // Mudar o início leva o fim junto, mantendo a duração; mudar o fim não mexe no início.
-    const next = { ...current, [key]: value };
-    if (key === "start") next.end = shiftEnd(current.start, current.end, value);
-    // Trocar o paciente traz o convênio do cadastro dele; a escolha continua editável.
-    if (key === "patientId") next.insuranceId = insuranceOfPatient(props.data, value);
-    setForm(next);
-  };
   const clearFilters = () => {
     setQuery("");
     setProfFilter("all");
@@ -326,15 +247,24 @@ export function Agenda(props: {
         <Show
           when={props.data.professionals.length}
           fallback={
-            <p class="empty">
-              {tr(
-                "Cadastre um profissional em Equipe e salas para montar a agenda.",
-                "Add a professional under Team and rooms to build the schedule.",
-                "Registre un profesional en Equipo y salas para armar la agenda.",
+            <Empty
+              text={tr(
+                "Cadastre um profissional para montar a agenda.",
+                "Add a professional to build the schedule.",
+                "Registre un profesional para armar la agenda.",
               )}
-            </p>
+              action={tr("Cadastrar profissional", "Add professional", "Registrar profesional")}
+              onAction={() => setAdding("professional")}
+            />
           }
         >
+          <Show when={groupBy() === "room" && !shownRooms().length}>
+            <Empty
+              text={tr("Nenhuma sala cadastrada.", "No rooms yet.", "Aún no hay salas.")}
+              action={tr("Nova sala", "New room", "Nueva sala")}
+              onAction={() => setAdding("room")}
+            />
+          </Show>
           <ul class="legend" aria-label={tr("Estados do dia", "Day status", "Estados del día")}>
             <For each={APPOINTMENT_STATES}>
               {(status) => (
@@ -391,25 +321,24 @@ export function Agenda(props: {
           </div>
         </Show>
       </Show>
-      <Show when={editing()}>
-        <AppointmentForm
-          data={props.data}
-          form={form()}
-          set={set}
-          appointmentId={editing()?.id}
-          menuOpen={menuOpen()}
-          setMenuOpen={setMenuOpen}
-          notify={props.notify}
-          reload={props.reload}
-          onRemind={remind}
-          onClose={() => setEditing(null)}
-          onSave={save}
-          saving={saving()}
-          showErrors={tried()}
-          reminderSentAt={props.data.appointments.find((a) => a.id === editing()?.id)?.reminderSentAt}
-          onAddNote={() => props.onAddNote(editing()!.patientId!, editing()!.id!)}
-          onPatientFile={() => props.onPatientFile(editing()!.patientId!)}
-        />
+      <Show when={editing()} keyed>
+        {(current) => (
+          <AppointmentEditor
+            appointment={current.appointment}
+            prefill={current.prefill}
+            day={props.day}
+            onClose={() => setEditing(null)}
+            onAgain={() => open()}
+            onAddNote={props.onAddNote}
+            onPatientFile={props.onPatientFile}
+          />
+        )}
+      </Show>
+      <Show when={adding() === "professional"}>
+        <ProfessionalModal onClose={() => setAdding(null)} />
+      </Show>
+      <Show when={adding() === "room"}>
+        <RoomModal onClose={() => setAdding(null)} />
       </Show>
     </section>
   );

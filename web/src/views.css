@@ -423,3 +423,123 @@
     display: none;
   }
 }
+
+/* Seleções: o menu abre para o lado em que cabe e nunca fica sem saída quando não há cadastro. */
+.picker-menu.up,
+.calendar.up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.picker-menu.end {
+  left: auto;
+  right: 0;
+}
+.picker-menu > * {
+  flex: none;
+}
+.picker-list {
+  display: flex;
+  flex-direction: column;
+}
+.picker-new,
+.picker-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sage);
+  font-weight: 600;
+}
+.picker-new {
+  position: sticky;
+  bottom: -4px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.picker-cta {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  min-height: 28px;
+  cursor: pointer;
+}
+.picker-cta:hover {
+  color: var(--sage-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* Na barra de filtros o CTA fica sob o campo sem desalinhar os vizinhos. */
+.toolbar .field:has(.picker-cta) {
+  position: relative;
+}
+.toolbar .picker-cta {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  white-space: nowrap;
+}
+.toolbar:has(.picker-cta) {
+  margin-bottom: 36px;
+  row-gap: 34px;
+}
+
+/* Abas: uma coisa por vez, com o fio sálvia marcando a atual. */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.tab {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 9px 12px;
+  min-height: 40px;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 150ms var(--ease),
+    border-color 150ms var(--ease);
+}
+.tab:hover {
+  color: var(--text);
+  border-bottom-color: var(--border-strong);
+}
+.tab[aria-selected="true"] {
+  color: var(--sage-deep);
+  border-bottom-color: var(--sage);
+  font-weight: 600;
+}
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+.section-bar {
+  justify-content: flex-end;
+  align-items: center;
+}
+.cell-btn {
+  background: none;
+  border: 0;
+  border-radius: var(--r-tag);
+  padding: 4px 8px;
+  min-height: 30px;
+  cursor: pointer;
+}
+.cell-btn:hover {
+  background: var(--sage-wash);
+}
+.empty .btn {
+  margin-top: 8px;
+}
+div.empty p {
+  margin: 0;
+}
+.form-notes .link {
+  padding: 0 4px;
+}
