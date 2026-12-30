@@ -95,11 +95,14 @@ test("cadastro pelo botão do topo, em modal, sem formulário no rodapé", async
     ["Equipe e salas", "Salas", "Nova sala"],
     ["Pacientes", null, "Cadastrar paciente"],
     ["Faturamento", "Guias", "Lançar conta"],
-    ["Plano", "Cobranças", "Nova cobrança"],
+    ["Plano e cobrança", "Cobranças", "Nova cobrança"],
     ["Prontuários", null, "Registrar evolução"],
   ];
   for (const [view, tab, action] of sections) {
-    await rail(page, view);
+    if (view === "Plano e cobrança") {
+      await page.getByRole("button", { name: /^Menu da conta/ }).click();
+      await page.getByRole("menuitem", { name: view }).click();
+    } else await rail(page, view);
     if (tab) await page.getByRole("tab", { name: tab, exact: true }).click();
     // Fora de modal, a tela não tem campo de cadastro: só busca e filtros.
     await expect(page.locator("main textarea, main input:not([type=search])")).toHaveCount(

@@ -2,20 +2,17 @@ import { createEffect, on, createSignal, For, onCleanup, onMount, Show, type Com
 import DoorOpen from "lucide-solid/icons/door-open";
 import CalendarDays from "lucide-solid/icons/calendar-days";
 import ChartColumn from "lucide-solid/icons/chart-column";
-import CreditCard from "lucide-solid/icons/credit-card";
 import Ellipsis from "lucide-solid/icons/ellipsis";
 import FileText from "lucide-solid/icons/file-text";
-import LogOut from "lucide-solid/icons/log-out";
 import Receipt from "lucide-solid/icons/receipt";
 import ShieldCheck from "lucide-solid/icons/shield-check";
 import Users from "lucide-solid/icons/users";
 import { t, type Key, type Lang } from "./i18n";
-import { tr } from "./lang";
-import UserRound from "lucide-solid/icons/user-round";
-import { LanguagePicker } from "./language-picker";
 import { useDismiss } from "./layers";
-import { Avatar, Logo } from "./ui";
+import { AccountMenu, type AccountMenuProps } from "./account-menu";
+import { Logo } from "./ui";
 
+/** "plan" não está na navegação: abre pelo menu da conta. */
 export type View = "agenda" | "patients" | "team" | "records" | "insurances" | "billing" | "report" | "plan";
 type IconType = Component<{ size?: number; "stroke-width"?: number; "aria-hidden"?: "true" }>;
 export const NAV: { view: View; key: Key; icon: IconType; group: number }[] = [
@@ -26,7 +23,6 @@ export const NAV: { view: View; key: Key; icon: IconType; group: number }[] = [
   { view: "insurances", key: "insurances", icon: ShieldCheck, group: 2 },
   { view: "billing", key: "billing", icon: Receipt, group: 2 },
   { view: "report", key: "report", icon: ChartColumn, group: 2 },
-  { view: "plan", key: "plan", icon: CreditCard, group: 3 },
 ];
 
 interface NavProps {
@@ -35,78 +31,14 @@ interface NavProps {
   go: (view: View) => void;
 }
 
-function UserMenu(props: {
-  lang: Lang;
-  name: string;
-  clinic: string;
-  changeLang: (v: string) => void;
-  logout: () => void;
-  account: () => void;
-}) {
-  const [open, setOpen] = createSignal(false);
-  let root: HTMLDivElement | undefined;
-  useDismiss(
-    open,
-    () => setOpen(false),
-    () => [root],
-  );
-  return (
-    <div class="user-menu" ref={root}>
-      <button
-        type="button"
-        class="user-btn"
-        aria-haspopup="menu"
-        aria-expanded={open()}
-        aria-label={`${props.name} · ${props.clinic}`}
-        onClick={() => setOpen(!open())}
-      >
-        <Avatar photo="" name={props.name} />
-      </button>
-      <Show when={open()}>
-        <div class="user-pop" role="menu">
-          <p class="user-id">
-            <strong>{props.name}</strong>
-            <small>{props.clinic}</small>
-          </p>
-          <LanguagePicker label={t(props.lang, "language")} value={props.lang} onChange={props.changeLang} />
-          <button
-            type="button"
-            role="menuitem"
-            class="user-logout"
-            onClick={() => {
-              setOpen(false);
-              props.account();
-            }}
-          >
-            <UserRound size={15} aria-hidden="true" />
-            {tr("Minha conta", "My account", "Mi cuenta")}
-          </button>
-          <button type="button" role="menuitem" class="user-logout" onClick={props.logout}>
-            <LogOut size={15} aria-hidden="true" />
-            {t(props.lang, "logout")}
-          </button>
-        </div>
-      </Show>
-    </div>
-  );
-}
-
 /** Rail estreito em sálvia: ícone + rótulo curto por destino, grupos separados por fio. */
-export function Rail(
-  props: NavProps & {
-    name: string;
-    clinic: string;
-    changeLang: (v: string) => void;
-    logout: () => void;
-    account: () => void;
-  },
-) {
+export function Rail(props: NavProps & { menu: AccountMenuProps }) {
   let nav: HTMLElement | undefined;
   const [pill, setPill] = createSignal({ y: 0, h: 0 });
   const [ready, setReady] = createSignal(false);
   const place = () => {
     const el = nav?.querySelector<HTMLElement>(".rail-item.active");
-    if (el) setPill({ y: el.offsetTop, h: el.offsetHeight });
+    setPill(el ? { y: el.offsetTop, h: el.offsetHeight } : { y: 0, h: 0 });
   };
   createEffect(on(() => props.view, place));
   onMount(() => {
@@ -150,22 +82,13 @@ export function Rail(
           )}
         </For>
       </nav>
-      <UserMenu
-        lang={props.lang}
-        name={props.name}
-        clinic={props.clinic}
-        changeLang={props.changeLang}
-        logout={props.logout}
-        account={props.account}
-      />
+      <AccountMenu {...props.menu} />
     </aside>
   );
 }
 
 /** Barra inferior do celular (quatro destinos + Mais) e a folha com o restante. */
-export function BottomNav(
-  props: NavProps & { changeLang: (v: string) => void; logout: () => void; account: () => void },
-) {
+export function BottomNav(props: NavProps) {
   const [moreOpen, setMoreOpen] = createSignal(false);
   let sheet: HTMLDivElement | undefined;
   let toggle: HTMLButtonElement | undefined;
@@ -219,28 +142,6 @@ export function BottomNav(
               </button>
             )}
           </For>
-          <div class="more-lang">
-            <LanguagePicker
-              label={t(props.lang, "language")}
-              value={props.lang}
-              onChange={props.changeLang}
-            />
-          </div>
-          <button
-            type="button"
-            class="more-item"
-            onClick={() => {
-              setMoreOpen(false);
-              props.account();
-            }}
-          >
-            <UserRound size={18} aria-hidden="true" />
-            {tr("Minha conta", "My account", "Mi cuenta")}
-          </button>
-          <button type="button" class="more-item" onClick={props.logout}>
-            <LogOut size={18} aria-hidden="true" />
-            {t(props.lang, "logout")}
-          </button>
         </div>
       </Show>
     </>

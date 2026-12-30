@@ -16,16 +16,19 @@ import { Records } from "./views2";
 import { Insurances } from "./views-insurances";
 import { Team } from "./views-team";
 import { AccountModal } from "./account-modal";
+import { AccountMenu, type AccountMenuProps } from "./account-menu";
 import { PatientFile } from "./patient-file";
 import { matchesPatient } from "./options";
 import { Billing } from "./views3";
 import { PlanView, Report } from "./views-plan";
+import type { Plan } from "./types";
 
 interface Me {
   name: string;
   email: string;
   clinicName: string;
   plan: string;
+  plans: Plan[];
 }
 
 export default function App() {
@@ -88,6 +91,26 @@ export default function App() {
     clinic.reset();
     go("agenda");
   };
+  /** O plano não tem prazo nem trial: a única pendência é o limite de uso, o mesmo que o servidor trava. */
+  const planAlert = () => {
+    const plan = me()?.plans.find((p) => p.key === me()!.plan);
+    if (!plan || !clinic.ready()) return "";
+    const full =
+      data().professionals.filter((p) => p.active).length >= plan.maxProfessionals ||
+      data().patients.length >= plan.maxPatients;
+    return full ? tr("Limite atingido", "Limit reached", "Límite alcanzado") : "";
+  };
+  const menu = (): AccountMenuProps => ({
+    lang: lang(),
+    name: me()!.name,
+    email: me()!.email,
+    clinic: me()!.clinicName,
+    planAlert: planAlert(),
+    changeLang,
+    openPlan: () => go("plan"),
+    account: () => setAccount(true),
+    logout,
+  });
   let search: HTMLDivElement | undefined;
   useDismiss(
     () => globalQuery() !== "",
@@ -113,20 +136,11 @@ export default function App() {
         >
           <ClinicContext.Provider value={{ data, reload, notify }}>
             <div class="shell">
-              <Rail
-                lang={lang()}
-                view={view()}
-                go={go}
-                name={me()!.name}
-                clinic={me()!.clinicName}
-                changeLang={changeLang}
-                logout={logout}
-                account={() => setAccount(true)}
-              />
+              <Rail lang={lang()} view={view()} go={go} menu={menu()} />
               <main class="content" ref={content}>
                 <header class="content-head">
                   <div>
-                    <h1>{t(lang(), NAV.find((n) => n.view === view())!.key)}</h1>
+                    <h1>{t(lang(), NAV.find((n) => n.view === view())?.key ?? "plan")}</h1>
                     <p>{me()!.clinicName}</p>
                   </div>
                   <Show when={showGlobalSearch()}>
@@ -163,6 +177,7 @@ export default function App() {
                       </Show>
                     </div>
                   </Show>
+                  <AccountMenu {...menu()} />
                 </header>
                 <Show when={clinic.ready() && clinic.error()}>
                   <LoadState
@@ -210,14 +225,7 @@ export default function App() {
                   </Show>
                 </Show>
               </main>
-              <BottomNav
-                lang={lang()}
-                view={view()}
-                go={go}
-                changeLang={changeLang}
-                logout={logout}
-                account={() => setAccount(true)}
-              />
+              <BottomNav lang={lang()} view={view()} go={go} />
               <Show when={data().patients.find((p) => p.id === fileOf())}>
                 {(patient) => <PatientFile patient={patient()} onClose={() => setFileOf("")} />}
               </Show>

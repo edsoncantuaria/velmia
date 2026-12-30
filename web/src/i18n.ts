@@ -7,7 +7,7 @@ const dict = {
   insurances: { pt: "Convênios", en: "Insurers", es: "Convenios" },
   billing: { pt: "Faturamento", en: "Billing", es: "Facturación" },
   report: { pt: "Relatório", en: "Report", es: "Informe" },
-  plan: { pt: "Plano", en: "Plan", es: "Plan" },
+  plan: { pt: "Plano e cobrança", en: "Plan and billing", es: "Plan y cobros" },
   mainNav: { pt: "Principal", en: "Main", es: "Principal" },
   logout: { pt: "Sair", en: "Log out", es: "Salir" },
   enter: { pt: "Entrar", en: "Log in", es: "Entrar" },

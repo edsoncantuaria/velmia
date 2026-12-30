@@ -342,6 +342,14 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
   };
   void load();
   const [busy, guard] = useBusy();
+  const choosePlan = (key: string) => {
+    const plan = data()!.plans.find((p) => p.key === key);
+    setForm({ ...form(), plan: key, amount: plan ? moneyInput(plan.priceCents) : form().amount });
+  };
+  const startCharge = (key: string) => {
+    choosePlan(key);
+    setCharging(true);
+  };
   const checkout = guard(async () => {
     try {
       const result = await post<{ charge: Charge }>("/api/billing/checkout", {
@@ -420,7 +428,7 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
     <section>
       <Show when={data()} fallback={<LoadState error={failure()} onRetry={load} />}>
         <Tabs
-          label={tr("Plano", "Plan", "Plan")}
+          label={tr("Plano e cobrança", "Plan and billing", "Plan y cobros")}
           items={[
             { key: "plan", label: tr("Meu plano", "My plan", "Mi plan") },
             { key: "charges", label: tr("Cobranças", "Charges", "Cobros") },
@@ -429,20 +437,6 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
           onChange={setTab}
         >
           <Show when={tab() === "plan"}>
-            <div class="summary-strip">
-              <div>
-                <span>{tr("Plano atual", "Current plan", "Plan actual")}</span>
-                <strong>{data()!.plans.find((p) => p.key === data()!.plan)?.name}</strong>
-              </div>
-              <div>
-                <span>{tr("Profissionais ativos", "Active professionals", "Profesionales activos")}</span>
-                <strong>{data()!.usage.professionals}</strong>
-              </div>
-              <div>
-                <span>{tr("Pacientes", "Patients", "Pacientes")}</span>
-                <strong>{data()!.usage.patients}</strong>
-              </div>
-            </div>
             <div class="table-wrap">
               <table class="table">
                 <thead>
@@ -451,6 +445,7 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
                     <th class="right">{tr("Por mês", "Per month", "Por mes")}</th>
                     <th class="right">{tr("Profissionais", "Professionals", "Profesionales")}</th>
                     <th class="right">{tr("Pacientes", "Patients", "Pacientes")}</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
@@ -462,8 +457,21 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
                           {plan.key === data()!.plan ? ` · ${tr("atual", "current", "actual")}` : ""}
                         </td>
                         <td class="right num">{brl(plan.priceCents)}</td>
-                        <td class="right num">{plan.maxProfessionals}</td>
-                        <td class="right num">{plan.maxPatients}</td>
+                        <td class="right num">
+                          {plan.key === data()!.plan ? `${data()!.usage.professionals} / ` : ""}
+                          {plan.maxProfessionals}
+                        </td>
+                        <td class="right num">
+                          {plan.key === data()!.plan ? `${data()!.usage.patients} / ` : ""}
+                          {plan.maxPatients}
+                        </td>
+                        <td class="row-actions">
+                          <button type="button" class="link" onClick={() => startCharge(plan.key)}>
+                            {plan.key === data()!.plan
+                              ? tr("Pagar", "Pay", "Pagar")
+                              : tr("Trocar para este", "Switch to this", "Cambiar a este")}
+                          </button>
+                        </td>
                       </tr>
                     )}
                   </For>
@@ -565,14 +573,7 @@ export function PlanView(props: { notify: Notify; reloadMe: () => Promise<void> 
               <Picker
                 label={tr("Plano", "Plan", "Plan")}
                 value={form().plan}
-                onChange={(v) => {
-                  const plan = data()!.plans.find((p) => p.key === v);
-                  setForm({
-                    ...form(),
-                    plan: v,
-                    amount: plan ? moneyInput(plan.priceCents) : form().amount,
-                  });
-                }}
+                onChange={choosePlan}
                 options={data()!.plans.map((p) => ({
                   value: p.key,
                   label: `${p.name} · ${brl(p.priceCents)}`,

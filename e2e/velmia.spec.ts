@@ -104,8 +104,21 @@ test("fluxo completo da clínica em 1440 e 390", async ({ page }) => {
   await expect(faltasBadge).toHaveAttribute("aria-pressed", "true");
   await faltasBadge.click();
 
-  await page.getByRole("button", { name: /Plano/ }).click();
-  await expect(page.getByText("Plano atual")).toBeVisible();
+  // Plano e cobrança: fora da navegação, abre pelo menu da conta; Esc e clique fora fecham.
+  await expect(rail.getByRole("button", { name: /Plano/ })).toHaveCount(0);
+  const account = page.getByRole("button", { name: /^Menu da conta/ });
+  await account.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(account).toBeFocused();
+  await account.click();
+  await page.mouse.click(700, 500);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await account.click();
+  await page.getByRole("menuitem", { name: /Plano e cobrança/ }).click();
+  await expect(page.getByRole("heading", { name: "Plano e cobrança" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Trocar para este" }).first()).toBeVisible();
   await page.getByRole("tab", { name: "Cobranças" }).click();
   await page.getByRole("button", { name: "Nova cobrança" }).click();
   await page.getByRole("button", { name: "Gerar cobrança", exact: true }).click();
@@ -215,12 +228,16 @@ test("conta nova no celular: primeiro uso, fluxo entre telas, idioma interno e e
   await go(/Relatório/);
   await page.getByRole("tab", { name: "Exportar dados" }).click();
   await expect(page.getByRole("link", { name: "Tudo (JSON)" })).toHaveAttribute("href", "/api/export");
-  await page.getByRole("button", { name: "Mais", exact: true }).click();
+  await page.getByRole("button", { name: /^Menu da conta/ }).click();
   await page.getByRole("button", { name: /Idioma|Language/ }).click();
   await page.getByRole("option", { name: "English (United States)" }).click();
   await expect(page.getByRole("heading", { name: "Export clinic data" })).toBeVisible();
-  if (!(await page.locator(".more-sheet").isVisible()))
-    await page.getByRole("button", { name: "More", exact: true }).click();
+  // Plano no celular: pelo avatar do topo, nunca pela barra.
+  if (!(await page.getByRole("menu").isVisible()))
+    await page.getByRole("button", { name: /^Account menu/ }).click();
+  await page.getByRole("menuitem", { name: /Plan and billing/ }).click();
+  await expect(page.getByRole("heading", { name: "Plan and billing" })).toBeVisible();
+  await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Billing" }).click();
   await expect(page.getByRole("button", { name: "Add bill" })).toBeVisible();
   await expect(page.getByText("Canceled").first()).toBeVisible();
@@ -370,7 +387,7 @@ test("cadastros completos: convênio do paciente, ficha, arquivo, estorno e cont
   await expect(page.getByRole("option")).not.toHaveCount(1);
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Cancelar" }).click();
-  await page.locator(".user-btn").click();
+  await page.getByRole("button", { name: /^Menu da conta/ }).click();
   await page.getByRole("menuitem", { name: "Minha conta" }).click();
   await page.getByLabel("Nome da clínica").fill("Clínica Exemplo Renomeada");
   await page.getByRole("button", { name: "Salvar dados" }).click();
