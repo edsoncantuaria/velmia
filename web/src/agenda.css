@@ -34,10 +34,10 @@
   gap: 0;
   width: 52px;
   height: 52px;
-  padding-top: 7px;
+  padding-top: 5px;
   background: none;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--r-panel);
   cursor: pointer;
   position: relative;
   transition: background 150ms var(--ease);
@@ -49,7 +49,7 @@
 }
 .week-day .num {
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .week-day:hover {
   background: var(--sage-wash);
@@ -57,10 +57,9 @@
 .week-day.today::after {
   content: "";
   position: absolute;
-  bottom: 5px;
+  bottom: 2px;
   width: 14px;
-  height: 3px;
-  border-radius: 2px;
+  height: 2px;
   background: var(--sage-hover);
 }
 .week-day.selected {
@@ -105,6 +104,25 @@
   background: var(--sage-wash);
   color: var(--sage-deep);
   font-weight: 600;
+}
+/* No desktop os chips seguem soltos na barra; no celular viram uma faixa rolável. */
+.chip-scroll {
+  display: contents;
+}
+@media (max-width: 768px) {
+  .chip-scroll {
+    display: flex;
+    /* Sobra lugar para o botão de informação na mesma linha. */
+    flex: 1 1 calc(100% - 40px);
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    padding: 3px 0 4px;
+  }
+  .chip-scroll .chip-filter {
+    flex: none;
+  }
 }
 .legend {
   display: flex;
@@ -230,7 +248,7 @@
   height: 0;
   border-top: 2px solid var(--now);
   pointer-events: none;
-  z-index: 3;
+  z-index: 1;
 }
 .now-line span {
   position: absolute;
@@ -242,7 +260,7 @@
   color: #fff;
   border-radius: 4px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 18px;
   padding: 0 4px;
 }
@@ -261,12 +279,10 @@
   border-radius: var(--r-ctl);
   text-align: left;
   cursor: pointer;
-  transition:
-    box-shadow 150ms var(--ease),
-    transform 150ms var(--ease);
+  transition: transform 140ms var(--ease-out);
 }
 .visit:hover {
-  box-shadow: 0 6px 16px rgba(28, 33, 30, 0.14);
+  box-shadow: var(--shadow-panel);
   transform: translateY(-1px);
 }
 .visit.is-fitin {
@@ -356,13 +372,13 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-left: 4px solid var(--state);
-  border-radius: 10px;
+  border-radius: var(--r-panel);
   text-align: left;
   cursor: pointer;
 }
 .visit-row-time {
   display: grid;
-  font-weight: 600;
+  font-weight: 500;
 }
 .visit-row-time small {
   color: var(--muted);

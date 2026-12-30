@@ -205,27 +205,29 @@ export function Agenda(props: {
             {tr("Salas", "Rooms", "Salas")}
           </button>
         </div>
-        <button
-          type="button"
-          class={`chip-filter${profFilter() === "all" ? " active" : ""}`}
-          aria-pressed={profFilter() === "all"}
-          onClick={() => setProfFilter("all")}
-        >
-          {tr("Todos", "All", "Todos")}
-          {props.dayLoading || props.dayError ? "" : ` · ${props.data.appointments.length}`}
-        </button>
-        <For each={activeProfs()}>
-          {(prof) => (
-            <button
-              type="button"
-              class={`chip-filter${profFilter() === prof.id ? " active" : ""}`}
-              aria-pressed={profFilter() === prof.id}
-              onClick={() => setProfFilter(prof.id)}
-            >
-              {prof.name}
-            </button>
-          )}
-        </For>
+        <div class="chip-scroll">
+          <button
+            type="button"
+            class={`chip-filter${profFilter() === "all" ? " active" : ""}`}
+            aria-pressed={profFilter() === "all"}
+            onClick={() => setProfFilter("all")}
+          >
+            {tr("Todos", "All", "Todos")}
+            {props.dayLoading || props.dayError ? "" : ` · ${props.data.appointments.length}`}
+          </button>
+          <For each={activeProfs()}>
+            {(prof) => (
+              <button
+                type="button"
+                class={`chip-filter${profFilter() === prof.id ? " active" : ""}`}
+                aria-pressed={profFilter() === prof.id}
+                onClick={() => setProfFilter(prof.id)}
+              >
+                {prof.name}
+              </button>
+            )}
+          </For>
+        </div>
         <Info
           text={tr(
             "Conflito de horário do mesmo profissional ou da mesma sala é travado. Encaixe é a exceção marcada de propósito.",

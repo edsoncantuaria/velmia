@@ -8,7 +8,7 @@ import { Billing } from "./landing-billing";
 import { BlurTitle, reveal, spineProgress } from "./landing-motion";
 import { SectionTitle } from "./landing-parts";
 import { Proof, type Booking } from "./landing-proof";
-import { sampleDay } from "./landing-sample";
+import { sampleDay, sampleProfessionals } from "./landing-sample";
 import { Logo } from "./ui";
 
 /** Landing editorial: manchete serifada, fio do dia que se desenha na rolagem e prova interativa da agenda. */
@@ -31,11 +31,16 @@ export function Landing(props: {
           <Logo />
           <strong>Velmia</strong>
         </span>
+        <nav class="landing-nav" aria-label={t(props.lang, "sectionsNav")}>
+          <a href="#prova">{t(props.lang, "proofKicker")}</a>
+          <a href="#faturamento">{t(props.lang, "billingKicker")}</a>
+          <a href="#acesso">{t(props.lang, "accessKicker")}</a>
+        </nav>
         <span class="landing-head-actions">
-          <a class="head-link" href="#acesso">
+          <LanguagePicker label={t(props.lang, "language")} value={props.lang} onChange={props.changeLang} />
+          <a class="btn primary" href="#acesso">
             {t(props.lang, "skipToAccess")}
           </a>
-          <LanguagePicker label={t(props.lang, "language")} value={props.lang} onChange={props.changeLang} />
         </span>
       </header>
 
@@ -68,28 +73,40 @@ export function Landing(props: {
               </a>
             </div>
           </div>
-          <ol class="day-feed" aria-label={t(props.lang, "heroListLabel")}>
-            <For each={day()}>
-              {(apt, i) => (
-                <li class={`feed-item state-${apt.status}`} style={{ "--i": i() }}>
-                  <span class="feed-time num">{apt.startsAt.slice(11)}</span>
-                  <span class="feed-body">
-                    <strong>{apt.patientName}</strong>
-                    <small>
-                      {apt.professionalName} · {apt.roomName}
-                    </small>
-                  </span>
-                  <span class="feed-state">
-                    <StatusIcon status={apt.status} />
-                    {apt.status === "atendido"
-                      ? t(props.lang, "statusDone")
-                      : t(props.lang, "statusConfirmed")}
-                  </span>
-                </li>
-              )}
-            </For>
-            <li class="feed-note">{t(props.lang, "sampleTag")}</li>
-          </ol>
+          <div class="day-panel">
+            <p class="day-panel-head">
+              <span>{t(props.lang, "dayShift")}</span>
+              <span class="num">08:00–12:00</span>
+            </p>
+            <ol class="day-feed" aria-label={t(props.lang, "heroListLabel")}>
+              <For each={day()}>
+                {(apt, i) => (
+                  <li class={`feed-item state-${apt.status}`} style={{ "--i": i() }}>
+                    <span class="feed-time num">{apt.startsAt.slice(11)}</span>
+                    <span class="feed-body">
+                      <strong>{apt.patientName}</strong>
+                      <small>
+                        {apt.professionalName} · {apt.roomName}
+                      </small>
+                    </span>
+                    <span class="feed-state">
+                      <StatusIcon status={apt.status} />
+                      {apt.status === "atendido"
+                        ? t(props.lang, "statusDone")
+                        : t(props.lang, "statusConfirmed")}
+                    </span>
+                  </li>
+                )}
+              </For>
+            </ol>
+            <p class="day-panel-foot">
+              <span>
+                <span class="num">{sampleProfessionals(props.lang).length}</span>{" "}
+                {t(props.lang, "activeRooms")} · <span class="num">0</span> {t(props.lang, "conflicts")}
+              </span>
+              <span class="sample-tag">{t(props.lang, "sampleTag")}</span>
+            </p>
+          </div>
         </section>
 
         <div id="prova">

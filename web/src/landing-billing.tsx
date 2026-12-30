@@ -62,10 +62,10 @@ export function Billing(props: { lang: Lang; booking: Booking | null }) {
     ];
   };
   return (
-    <section class="billing" aria-labelledby="billing-title">
+    <section id="faturamento" class="billing" aria-labelledby="billing-title">
       <p class="kicker" ref={reveal}>
         <span class="node" aria-hidden="true" />
-        <span class="num">11:00</span>
+        <span class="num">10:45</span>
         <span>{t(props.lang, "billingKicker")}</span>
       </p>
       <SectionTitle

@@ -63,7 +63,9 @@ export default function App() {
   const changeLang = (next: string) => {
     setLang(next as Lang);
   };
+  let content: HTMLElement | undefined;
   const go = (next: View) => {
+    content?.scrollTo(0, 0);
     setGlobalQuery("");
     setIntent({ patientId: "", appointmentId: "" });
     setFileOf("");
@@ -121,7 +123,7 @@ export default function App() {
                 logout={logout}
                 account={() => setAccount(true)}
               />
-              <main class="content">
+              <main class="content" ref={content}>
                 <header class="content-head">
                   <div>
                     <h1>{t(lang(), NAV.find((n) => n.view === view())!.key)}</h1>

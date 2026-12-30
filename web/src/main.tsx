@@ -2,6 +2,8 @@ import { render } from "solid-js/web";
 import "@fontsource-variable/outfit";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/fraunces/wght-italic.css";
+import "@fontsource/dm-mono/400.css";
+import "@fontsource/dm-mono/500.css";
 import App from "./App";
 import { TooltipHost } from "./tooltip";
 import { enableMotion } from "./landing-motion";

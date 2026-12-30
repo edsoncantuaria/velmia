@@ -1,4 +1,5 @@
 import {
+  createContext,
   createEffect,
   createSignal,
   createUniqueId,
@@ -6,6 +7,7 @@ import {
   onCleanup,
   onMount,
   Show,
+  useContext,
   type JSX,
 } from "solid-js";
 import { Portal } from "solid-js/web";
@@ -18,6 +20,7 @@ import InfoIcon from "lucide-solid/icons/info";
 import Ellipsis from "lucide-solid/icons/ellipsis";
 import X from "lucide-solid/icons/x";
 import { fmtDay } from "./api";
+import { reducedMotion } from "./landing-motion";
 import { locale, tr } from "./lang";
 import { useDismiss } from "./layers";
 import { maskDate, parseDate } from "./masks";
@@ -461,8 +464,27 @@ export function Avatar(props: { photo: string; name: string }) {
   );
 }
 
+/** Fecha o modal com a animação de saída; só então chama quem desmonta. */
+const ModalDismiss = createContext<(close: () => void) => void>((close) => close());
+export const useModalDismiss = () => useContext(ModalDismiss);
+const EXIT_MS = 180;
+
 let openModals = 0;
 const FOCUSABLE = "button:not(:disabled), input:not([type=file]), textarea, a[href]";
+
+export function CancelButton(props: { onCancel: () => void; autofocus?: boolean; children: JSX.Element }) {
+  const dismiss = useModalDismiss();
+  return (
+    <button
+      type="button"
+      class="btn ghost"
+      data-autofocus={props.autofocus ? "" : undefined}
+      onClick={() => dismiss(props.onCancel)}
+    >
+      {props.children}
+    </button>
+  );
+}
 
 export function Modal(props: {
   heading: string;
@@ -473,10 +495,20 @@ export function Modal(props: {
   let dialog: HTMLDivElement | undefined;
   let pressedOutside = false;
   const previous = document.activeElement as HTMLElement | null;
-  useDismiss(
-    () => true,
-    () => props.onClose(),
-  );
+  const [closing, setClosing] = createSignal(false);
+  let exit: number | undefined;
+  const dismiss = (close: () => void) => {
+    if (closing()) return;
+    if (reducedMotion()) return close();
+    setClosing(true);
+    exit = window.setTimeout(() => {
+      close();
+      setClosing(false);
+    }, EXIT_MS);
+  };
+  const closeSelf = () => dismiss(props.onClose);
+  onCleanup(() => window.clearTimeout(exit));
+  useDismiss(() => true, closeSelf);
   openModals++;
   document.documentElement.classList.add("modal-open");
   onMount(() => (dialog?.querySelector<HTMLElement>("[data-autofocus]") ?? dialog)?.focus());
@@ -497,12 +529,13 @@ export function Modal(props: {
   return (
     <Portal>
       <div
-        class="overlay"
+        class={closing() ? "overlay closing" : "overlay"}
+        aria-hidden={closing() ? "true" : undefined}
         role="presentation"
         onPointerDown={(e) => (pressedOutside = e.target === e.currentTarget)}
         onClick={() => {
           // Arrastar uma seleção de texto para fora não descarta o formulário.
-          if (pressedOutside) props.onClose();
+          if (pressedOutside) closeSelf();
         }}
       >
         <div
@@ -521,12 +554,12 @@ export function Modal(props: {
               type="button"
               class="icon-btn"
               aria-label={tr("Fechar", "Close", "Cerrar")}
-              onClick={props.onClose}
+              onClick={closeSelf}
             >
               <X size={18} aria-hidden="true" />
             </button>
           </div>
-          {props.children}
+          <ModalDismiss.Provider value={dismiss}>{props.children}</ModalDismiss.Provider>
         </div>
       </div>
     </Portal>
@@ -550,9 +583,9 @@ export function ConfirmModal(props: {
     <Modal heading={props.heading} onClose={props.onClose} role="alertdialog">
       <p class="confirm-text">{props.message}</p>
       <div class="modal-actions">
-        <button type="button" class="btn ghost" data-autofocus onClick={props.onClose}>
+        <CancelButton autofocus onCancel={props.onClose}>
           {tr("Voltar", "Go back", "Volver")}
-        </button>
+        </CancelButton>
         <button
           type="button"
           class={props.danger ? "btn primary danger" : "btn primary"}

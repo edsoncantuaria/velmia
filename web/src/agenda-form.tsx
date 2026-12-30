@@ -2,7 +2,7 @@ import { createEffect, createSignal, Show } from "solid-js";
 import { brl, del, fmtDay, post } from "./api";
 import { tr } from "./lang";
 import type { Data, Notify } from "./types";
-import { ConfirmModal, DateField, Modal, Picker, useBusy } from "./ui";
+import { ConfirmModal, DateField, Modal, Picker, useBusy, CancelButton } from "./ui";
 import { ProcedureModal } from "./form-catalog";
 import { PriceModal } from "./form-price";
 import { expectedPrice } from "./options";
@@ -274,9 +274,7 @@ export function AppointmentForm(props: {
           </span>
         </Show>
         <span class="spacer" />
-        <button type="button" class="btn ghost" onClick={props.onClose}>
-          {tr("Cancelar", "Cancel", "Cancelar")}
-        </button>
+        <CancelButton onCancel={props.onClose}>{tr("Cancelar", "Cancel", "Cancelar")}</CancelButton>
         <button type="button" class="btn primary" disabled={props.saving} onClick={props.onSave}>
           {tr("Salvar", "Save", "Guardar")}
         </button>

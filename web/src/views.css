@@ -253,7 +253,7 @@
 .bar {
   width: 32px;
   background: var(--sage);
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--r-ctl) var(--r-ctl) 0 0;
   min-height: 3px;
 }
 .bar.below {
@@ -496,25 +496,39 @@
 .tab {
   background: none;
   border: 0;
-  border-bottom: 2px solid transparent;
-  padding: 9px 12px;
+  position: relative;
+  padding: 9px 12px 11px;
   min-height: 40px;
   color: var(--muted);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+  transition: color 140ms ease;
+}
+.tab::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--sage);
+  opacity: 0;
+  transform: scaleX(0.6);
   transition:
-    color 150ms var(--ease),
-    border-color 150ms var(--ease);
+    opacity 200ms var(--ease-in-out),
+    transform 200ms var(--ease-in-out);
 }
 .tab:hover {
   color: var(--text);
-  border-bottom-color: var(--border-strong);
 }
 .tab[aria-selected="true"] {
   color: var(--sage-deep);
-  border-bottom-color: var(--sage);
   font-weight: 600;
+}
+.tab[aria-selected="true"]::after {
+  opacity: 1;
+  transform: none;
 }
 .tab:focus-visible {
   outline-offset: -2px;

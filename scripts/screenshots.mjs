@@ -47,6 +47,8 @@ try {
   await page.getByLabel("Senha").fill("velmia-exemplo-2026");
   await page.getByRole("button", { name: "Entrar na clínica", exact: true }).click();
   await page.getByRole("heading", { name: "Agenda", exact: true }).waitFor();
+  // O ponteiro fica onde estava o botão de entrar; fora da grade, nenhuma dica cobre a captura.
+  await page.mouse.move(0, 0);
   await page.waitForTimeout(400);
   await page.screenshot({ path: "capturas/agenda-1440.png" });
   for (const [nav, file] of [

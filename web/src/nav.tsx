@@ -186,6 +186,7 @@ export function BottomNav(
             <button
               type="button"
               class={props.view === item.view ? "bottom-item active" : "bottom-item"}
+              aria-current={props.view === item.view ? "page" : undefined}
               onClick={() => go(item.view)}
             >
               <item.icon size={20} stroke-width={1.75} aria-hidden="true" />

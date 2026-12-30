@@ -1,6 +1,6 @@
 import { useClinic } from "./clinic-context";
 import { tr } from "./lang";
-import { useBusy } from "./ui";
+import { CancelButton, useBusy } from "./ui";
 
 /** Grava, recarrega a clínica e só então entrega o id, para o item novo já existir nas listas. */
 export function useSave() {
@@ -31,9 +31,7 @@ export function FormActions(props: {
     <div class="modal-actions">
       {props.children}
       <span class="spacer" />
-      <button type="button" class="btn ghost" onClick={props.onCancel}>
-        {tr("Cancelar", "Cancel", "Cancelar")}
-      </button>
+      <CancelButton onCancel={props.onCancel}>{tr("Cancelar", "Cancel", "Cancelar")}</CancelButton>
       <button type="button" class="btn primary" disabled={props.saving} onClick={props.onSave}>
         {props.saveLabel ?? tr("Salvar", "Save", "Guardar")}
       </button>

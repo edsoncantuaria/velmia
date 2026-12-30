@@ -1,17 +1,18 @@
 :root {
-  --bg: #fbfaf7;
+  --bg: #f9f8f4;
   --surface: #ffffff;
-  --border: #e4e6e1;
-  --border-strong: #d2d6cf;
-  --line: #e8eae5;
-  --line-soft: #f1f2ee;
-  --text: #1c211e;
-  --muted: #5b655f;
+  --surface-subtle: #f2f1ec;
+  --border: rgb(24 30 27 / 0.1);
+  --border-strong: rgb(24 30 27 / 0.18);
+  --line: rgb(24 30 27 / 0.08);
+  --line-soft: rgb(24 30 27 / 0.05);
+  --text: #181e1b;
+  --muted: #525d57;
   --sage: #2f5443;
-  --sage-hover: #3d6b57;
+  --sage-hover: #264537;
   --sage-deep: #1f3a30;
   --sage-ink: #17302a;
-  --sage-wash: #e8efe9;
+  --sage-wash: #e6efe9;
   --on-field: #f2f5ee;
   --on-field-muted: #b9cbbf;
   --accent: var(--sage);
@@ -19,12 +20,17 @@
   --warn: #8a5a00;
   --err: #b3261e;
   --now: #1f8a5b;
-  --r-panel: 12px;
-  --r-ctl: 8px;
-  --r-tag: 6px;
+  --shadow-panel: 0 1px 2px rgb(24 30 27 / 0.05), 0 18px 40px -24px rgb(24 30 27 / 0.22);
+  --r-panel: 4px;
+  --r-ctl: 3px;
+  --r-tag: 2px;
   --font-ui: "Outfit Variable", Outfit, system-ui, sans-serif;
   --font-display: "Fraunces Variable", Fraunces, Georgia, serif;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-mono: "DM Mono", ui-monospace, monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease: var(--ease-out);
 }
 * {
   box-sizing: border-box;
@@ -91,6 +97,17 @@ a {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* Horários, guias, valores e contadores em mono; DM Mono só tem 400 e 500. */
+.num,
+.kicker,
+.kpi-badge strong,
+.kpi-meta strong,
+.hero-num strong,
+.summary-strip strong,
+.bar-label {
+  font-family: var(--font-mono);
+  font-synthesis-weight: none;
+}
 .right {
   text-align: right;
 }
@@ -114,15 +131,16 @@ a {
   text-decoration: none;
   color: var(--text);
   transition:
-    background 150ms var(--ease),
-    border-color 150ms var(--ease),
-    transform 150ms var(--ease);
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms var(--ease-out);
 }
 .btn:hover {
   border-color: var(--sage-hover);
 }
 .btn:active {
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 .btn.primary {
   background: var(--sage);
@@ -257,8 +275,8 @@ a {
   min-width: 220px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(28, 33, 30, 0.12);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-panel);
   padding: 4px;
   display: flex;
   flex-direction: column;
@@ -271,7 +289,7 @@ a {
   text-align: left;
   padding: 8px 10px;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
 }
 .picker-item:hover {
   background: var(--sage-wash);
@@ -321,7 +339,7 @@ a {
 .cal-day {
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   padding: 6px 0;
   cursor: pointer;
 }
@@ -349,7 +367,7 @@ a {
   color: var(--muted);
   cursor: pointer;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
 }
 .info-btn:hover {
   color: var(--sage);
@@ -362,8 +380,8 @@ a {
   width: 280px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(28, 33, 30, 0.12);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-panel);
   padding: 10px 12px;
   color: var(--text);
   font-weight: 400;
@@ -459,7 +477,7 @@ a {
   background: var(--surface);
   border-radius: var(--r-panel);
   border: 1px solid var(--border);
-  box-shadow: 0 24px 60px rgba(23, 48, 42, 0.28);
+  box-shadow: var(--shadow-panel);
   width: min(700px, 100%);
   padding: 22px;
 }
@@ -498,10 +516,10 @@ a {
   gap: 14px;
   background: var(--sage-deep);
   color: var(--on-field);
-  border-radius: 10px;
+  border-radius: var(--r-panel);
   padding: 11px 16px;
   max-width: min(560px, calc(100vw - 32px));
-  box-shadow: 0 10px 30px rgba(23, 48, 42, 0.3);
+  box-shadow: var(--shadow-panel);
 }
 .toast.error {
   background: var(--err);
@@ -528,8 +546,8 @@ a {
   z-index: 60;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(28, 33, 30, 0.12);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-panel);
   padding: 4px;
   min-width: 250px;
   display: grid;
@@ -540,7 +558,7 @@ a {
   border: 0;
   text-align: left;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   min-height: 36px;
   cursor: pointer;
 }
@@ -575,8 +593,8 @@ a {
   z-index: 70;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(28, 33, 30, 0.12);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-panel);
   padding: 4px;
   min-width: 160px;
   display: grid;
@@ -616,8 +634,8 @@ a {
   display: grid;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(28, 33, 30, 0.12);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-panel);
   padding: 4px;
   color: var(--text);
 }
@@ -627,7 +645,7 @@ a {
   gap: 8px;
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-ctl);
   padding: 8px 10px;
   cursor: pointer;
   text-align: left;
@@ -738,7 +756,7 @@ textarea:-webkit-autofill {
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.35;
-  box-shadow: 0 6px 18px rgba(23, 48, 42, 0.28);
+  box-shadow: var(--shadow-panel);
   pointer-events: none;
   animation: tip-in 120ms var(--ease);
 }
@@ -851,6 +869,10 @@ textarea:-webkit-autofill {
     transition-delay: 0ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .btn:active,
+  .visit:hover {
+    transform: none;
   }
 }
 @media (max-width: 720px) {
